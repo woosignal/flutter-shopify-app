@@ -11,7 +11,7 @@
 import 'package:flutter/material.dart';
 import '/bootstrap/helpers.dart';
 import 'account_landing_page.dart';
-import '/resources/widgets/buttons.dart';
+import '/resources/widgets/buttons/buttons.dart';
 import '/resources/widgets/woosignal_ui.dart';
 import 'package:nylo_framework/nylo_framework.dart';
 import 'package:woosignal_shopify_api/models/response/auth/auth_customer_info.dart';
@@ -52,6 +52,8 @@ class _AccountProfileUpdatePageState extends NyPage<AccountProfileUpdatePage> {
         children: <Widget>[
           Expanded(
             child: Container(
+              margin: EdgeInsets.all(8),
+              padding: EdgeInsets.all(8),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.start,
@@ -70,13 +72,11 @@ class _AccountProfileUpdatePageState extends NyPage<AccountProfileUpdatePage> {
                   Padding(
                     padding: EdgeInsets.only(top: 10),
                   ),
-                  PrimaryButton(
-                    title: trans("Update Details"),
+                  Button.primary(
+                    text: trans("Update Details"),
                   )
                 ],
               ),
-              margin: EdgeInsets.all(8),
-              padding: EdgeInsets.all(8),
             ),
           ),
         ],
@@ -84,7 +84,7 @@ class _AccountProfileUpdatePageState extends NyPage<AccountProfileUpdatePage> {
     ),
   ));
 
-  _fetchUserDetails() async {
+  Future<void> _fetchUserDetails() async {
     AuthCustomerInfo? authCustomerInfo =
         await appWooSignalShopify((api) => api.authCustomer());
     _tfFirstName.text = authCustomerInfo?.firstName ?? "";
@@ -109,6 +109,8 @@ class _AccountProfileUpdatePageState extends NyPage<AccountProfileUpdatePage> {
           children: <Widget>[
             Expanded(
               child: Container(
+                margin: EdgeInsets.all(8),
+                padding: EdgeInsets.all(8),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.start,
@@ -139,15 +141,13 @@ class _AccountProfileUpdatePageState extends NyPage<AccountProfileUpdatePage> {
                     Padding(
                       padding: EdgeInsets.only(top: 10),
                     ),
-                    PrimaryButton(
-                      title: trans("Update Details"),
+                    Button.primary(
+                      text: trans("Update Details"),
                       isLoading: isLocked('update_details'),
-                      action: _updateDetails,
+                      onPressed: _updateDetails,
                     )
                   ],
                 ),
-                margin: EdgeInsets.all(8),
-                padding: EdgeInsets.all(8),
               ),
             ),
           ],
@@ -156,40 +156,46 @@ class _AccountProfileUpdatePageState extends NyPage<AccountProfileUpdatePage> {
     );
   }
 
-  _updateDetails() async {
+  Future<void> _updateDetails() async {
     String firstName = _tfFirstName.text;
     String lastName = _tfLastName.text;
 
-    validate(
-        rules: {
-          "First name": [firstName, 'not_empty'],
-          "Last name": [lastName, 'not_empty'],
-        },
-        onSuccess: () async {
-          AuthCustomerUpdateResponse? authCustomerUpdateResponse =
-              await appWooSignalShopify((api) => api.authCustomerUpdate(
-                  firstName: firstName, lastName: lastName));
+    // check() calls onSuccess without awaiting it (ny_base_state.dart), so a
+    // lockRelease wrapped around check() would release before the request ran.
+    // Validate first, then lock the request itself, so that
+    // isLocked('update_details') is live and the button cannot be
+    // double-submitted.
+    bool isValid = check((validators) {
+      validators.add(FormValidator.notEmpty().that(firstName, "First name"));
+      validators.add(FormValidator.notEmpty().that(lastName, "Last name"));
+    }, onValidationError: (_) {
+      showToastSorry(description: trans("Please check your details"));
+    }).isValid;
+    if (!isValid) return;
 
-          if (authCustomerUpdateResponse == null) {
-            showToastOops(description: 'Failed to update account');
-            return;
-          }
+    await lockRelease('update_details', perform: () async {
+      AuthCustomerUpdateResponse? authCustomerUpdateResponse =
+          await appWooSignalShopify((api) => api.authCustomerUpdate(
+              firstName: firstName, lastName: lastName));
 
-          if (authCustomerUpdateResponse.status != 200) {
-            showToastOops(description: 'Failed to update account');
-            return;
-          }
+      if (authCustomerUpdateResponse == null) {
+        showToastOops(description: 'Failed to update account');
+        return;
+      }
 
-          updateState(AccountLandingPage.path, data: {
-            'action': 'refresh-page',
-          });
+      if (authCustomerUpdateResponse.status != 200) {
+        showToastOops(description: 'Failed to update account');
+        return;
+      }
 
-          showToastNotification(context,
-              title: trans("Success"),
-              description: trans("Account updated"),
-              style: ToastNotificationStyleType.success);
-          pop();
-        },
-        lockRelease: 'update_details');
+      stateAction("refresh", state: AccountLandingPage.path);
+
+      if (!mounted) return;
+      showToastNotification(context,
+          title: trans("Success"),
+          description: trans("Account updated"),
+          id: 'success');
+      pop();
+    });
   }
 }

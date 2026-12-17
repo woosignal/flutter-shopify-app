@@ -44,9 +44,9 @@ class CheckoutUserDetailsWidget extends StatelessWidget {
     );
   }
 
-  _actionCheckoutDetails() {
+  void _actionCheckoutDetails() {
     routeTo(CheckoutDetailsPage.path, onPop: (value) {
-      updateState(CheckoutConfirmationPage.path, data: {"refresh": true});
+      stateAction("refresh", state: CheckoutConfirmationPage.path);
     });
   }
 }

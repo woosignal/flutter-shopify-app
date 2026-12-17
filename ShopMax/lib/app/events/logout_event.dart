@@ -4,10 +4,10 @@ import '/app/models/cart.dart';
 
 class LogoutEvent implements NyEvent {
   @override
-  final listeners = {DefaultListener: DefaultListener()};
+  final listeners = {_DefaultListener: _DefaultListener()};
 }
 
-class DefaultListener extends NyListener {
+class _DefaultListener extends NyListener {
   @override
   handle(dynamic event) async {
     await WooSignalShopify.authLogout();

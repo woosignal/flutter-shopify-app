@@ -29,12 +29,12 @@ class _BrowseCategoriesPageState extends NyPage<BrowseCategoriesPage> {
     return Scaffold(
       appBar: AppBar(title: Text(_collection?.title ?? "")),
       body: SafeAreaWidget(
-        child: NyPullToRefresh.grid(
+        child: CollectionView.pullableGrid(
           crossAxisCount: 2,
           mainAxisSpacing: 15,
           crossAxisSpacing: 10,
-          child: (context, product) {
-            product as ProductSearch;
+          builder: (context, item) {
+            final product = item.data as ProductSearch;
             return ProductItem.fromShopifyProductSearch(product);
           },
           data: (int iteration) async {

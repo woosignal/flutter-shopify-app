@@ -1,4 +1,4 @@
-//  StoreMob
+//  ShopMax
 //
 //  Created by Anthony Gordon.
 //  2025, WooSignal Ltd. All rights reserved.
@@ -11,7 +11,7 @@
 import 'package:flutter/material.dart';
 import '/bootstrap/app_helper.dart';
 import '/bootstrap/helpers.dart';
-import '/resources/widgets/buttons.dart';
+import '/resources/widgets/buttons/buttons.dart';
 import '/resources/widgets/safearea_widget.dart';
 import 'package:nylo_framework/nylo_framework.dart';
 import 'package:woosignal_shopify_api/models/response/woosignal_app.dart';
@@ -52,7 +52,7 @@ class _NoConnectionPageState extends NyPage<NoConnectionPage> {
                   textAlign: TextAlign.center,
                 ),
               ),
-              LinkButton(title: trans("Retry"), action: _retry),
+              Button.textOnly(text: trans("Retry"), onPressed: _retry),
             ],
           ),
         ),
@@ -60,13 +60,16 @@ class _NoConnectionPageState extends NyPage<NoConnectionPage> {
     );
   }
 
-  _retry() async {
+  Future<void> _retry() async {
     WooSignalApp? wooSignalApp =
         await (appWooSignalShopify((api) => api.getApp()));
 
     if (wooSignalApp == null) {
+      if (!mounted) return;
       showToastNotification(context,
-          title: trans("Oops"), description: trans("Retry later"));
+          title: trans("Oops"),
+          description: trans("Retry later"),
+          id: 'warning');
       return;
     }
 

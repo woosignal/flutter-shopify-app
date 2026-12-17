@@ -17,7 +17,7 @@ import '/app/models/customer_country.dart';
 import '/bootstrap/helpers.dart';
 import 'customer_countries_page.dart';
 import '/resources/widgets/app_loader_widget.dart';
-import '/resources/widgets/buttons.dart';
+import '/resources/widgets/buttons/buttons.dart';
 import '/resources/widgets/customer_address_input.dart';
 import '/resources/widgets/safearea_widget.dart';
 import '/resources/widgets/switch_address_tab.dart';
@@ -29,6 +29,7 @@ import 'package:woosignal_shopify_api/models/response/auth/auth_customer_address
 import 'package:woosignal_shopify_api/models/response/auth/auth_customer_info.dart';
 import 'package:woosignal_shopify_api/models/response/shopify_country_response.dart';
 import '/app/models/default_shipping.dart';
+import '/bootstrap/extensions.dart';
 
 class CheckoutDetailsPage extends NyStatefulWidget {
   static RouteView path = ("/checkout-details", (_) => CheckoutDetailsPage());
@@ -123,7 +124,7 @@ class _CheckoutDetailsPageState extends NyPage<CheckoutDetailsPage> {
         }
       };
 
-  _setCustomersDetailsFromRemember() async {
+  Future<void> _setCustomersDetailsFromRemember() async {
     CustomerAddress? sfCustomerBillingAddress =
         await CheckoutSession.getInstance.getBillingAddress();
     _setFieldsFromCustomerAddress(sfCustomerBillingAddress, type: "billing");
@@ -134,7 +135,7 @@ class _CheckoutDetailsPageState extends NyPage<CheckoutDetailsPage> {
     setState(() {});
   }
 
-  _setFieldsFromCustomerAddress(CustomerAddress? customerAddress,
+  void _setFieldsFromCustomerAddress(CustomerAddress? customerAddress,
       {required String type}) {
     assert(type != "");
     if (customerAddress == null) {
@@ -153,7 +154,7 @@ class _CheckoutDetailsPageState extends NyPage<CheckoutDetailsPage> {
     );
   }
 
-  _setFields(
+  void _setFields(
       {required String? firstName,
       required String? lastName,
       required String? addressLine,
@@ -192,9 +193,9 @@ class _CheckoutDetailsPageState extends NyPage<CheckoutDetailsPage> {
         centerTitle: true,
       ),
       body: SafeAreaWidget(
-        child: (isLoading() || isLocked('load_shipping_info'))
-            ? AppLoaderWidget()
-            : GestureDetector(
+        child: afterLoad(
+            loading: AppLoaderWidget(),
+            child: () => GestureDetector(
                 onTap: () => FocusScope.of(context).requestFocus(FocusNode()),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.center,
@@ -208,12 +209,14 @@ class _CheckoutDetailsPageState extends NyPage<CheckoutDetailsPage> {
                           if (_hasDifferentShippingAddress!)
                             Container(
                               margin: EdgeInsets.symmetric(vertical: 0),
+                              height: 60,
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 mainAxisAlignment:
                                     MainAxisAlignment.spaceAround,
                                 children: <Widget>[
                                   Padding(
+                                    padding: EdgeInsets.symmetric(vertical: 4),
                                     child: Row(
                                       crossAxisAlignment:
                                           CrossAxisAlignment.center,
@@ -240,17 +243,14 @@ class _CheckoutDetailsPageState extends NyPage<CheckoutDetailsPage> {
                                                 })),
                                       ],
                                     ),
-                                    padding: EdgeInsets.symmetric(vertical: 4),
                                   ),
                                 ],
                               ),
-                              height: 60,
                             ),
                           Expanded(
                             child: Container(
                                 decoration: BoxDecoration(
-                                  color: ThemeColor.get(context)
-                                      .backgroundContainer,
+                                  color: context.color.container.background,
                                   borderRadius: BorderRadius.circular(10),
                                   boxShadow: (Theme.of(context).brightness ==
                                           Brightness.light)
@@ -265,7 +265,7 @@ class _CheckoutDetailsPageState extends NyPage<CheckoutDetailsPage> {
                         ],
                       ),
                     ),
-                    Container(
+                    SizedBox(
                       height: 160,
                       child: Column(
                         children: <Widget>[
@@ -302,9 +302,9 @@ class _CheckoutDetailsPageState extends NyPage<CheckoutDetailsPage> {
                                 )
                               ],
                             ),
-                          PrimaryButton(
-                            title: trans("USE DETAILS"),
-                            action: _useDetailsTapped,
+                          Button.primary(
+                            text: trans("USE DETAILS"),
+                            onPressed: _useDetailsTapped,
                             isLoading: isLocked('update_shipping'),
                           ),
                         ],
@@ -312,12 +312,12 @@ class _CheckoutDetailsPageState extends NyPage<CheckoutDetailsPage> {
                     ),
                   ],
                 ),
-              ),
+              )),
       ),
     );
   }
 
-  _useDetailsTapped() async {
+  Future<void> _useDetailsTapped() async {
     await lockRelease('update_shipping', perform: () async {
       CustomerAddress customerBillingAddress = _setCustomerAddress(
         firstName: _txtBillingFirstName.text,
@@ -351,7 +351,7 @@ class _CheckoutDetailsPageState extends NyPage<CheckoutDetailsPage> {
             title: trans("Oops"),
             description: trans(
                 "Invalid shipping address, please check your shipping details"),
-            style: ToastNotificationStyleType.warning,
+            id: 'warning',
           );
           return;
         }
@@ -417,11 +417,12 @@ class _CheckoutDetailsPageState extends NyPage<CheckoutDetailsPage> {
           _hasDifferentShippingAddress;
 
       CheckoutSession.getInstance.shippingType = null;
+      if (!mounted) return;
       Navigator.pop(context);
     });
   }
 
-  _onChangeShipping(bool? value) async {
+  Future<void> _onChangeShipping(bool? value) async {
     _hasDifferentShippingAddress = value;
     activeTabIndex = 1;
     activeTab = value == true ? tabShippingDetails() : tabBillingDetails();
@@ -465,7 +466,7 @@ class _CheckoutDetailsPageState extends NyPage<CheckoutDetailsPage> {
     return customerShippingAddress;
   }
 
-  _navigateToSelectCountry({required String type}) {
+  void _navigateToSelectCountry({required String type}) {
     routeTo(CustomerCountriesPage.path, onPop: (value) {
       if (value == null) return;
 
@@ -493,15 +494,16 @@ class _CheckoutDetailsPageState extends NyPage<CheckoutDetailsPage> {
     });
   }
 
-  _fetchUserDetails() async {
+  Future<void> _fetchUserDetails() async {
     AuthCustomerInfo? authCustomerInfo =
         await appWooSignalShopify((api) => api.authCustomer());
+    if (!mounted) return;
     if (authCustomerInfo == null) {
       showToastNotification(
         context,
         title: trans("Oops!"),
         description: trans("Something went wrong"),
-        style: ToastNotificationStyleType.danger,
+        id: 'danger',
       );
       pop();
       return;

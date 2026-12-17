@@ -12,10 +12,11 @@ import 'package:flutter/material.dart';
 import '/app/models/payment_type.dart';
 import '../../app/models/checkout_session.dart';
 import '/bootstrap/helpers.dart';
-import '/resources/widgets/buttons.dart';
+import '/resources/widgets/buttons/buttons.dart';
 import '/resources/widgets/safearea_widget.dart';
 import '/resources/widgets/woosignal_ui.dart';
 import 'package:nylo_framework/nylo_framework.dart';
+import '/bootstrap/extensions.dart';
 
 class CheckoutPaymentTypePage extends NyStatefulWidget {
   static RouteView path =
@@ -65,14 +66,24 @@ class _CheckoutPaymentTypePageState extends NyPage<CheckoutPaymentTypePage> {
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: <Widget>[
                 Padding(
+                  padding: EdgeInsets.only(top: 20),
                   child: Center(
                     child: Image.asset(getImageAsset("credit_cards.png"),
                         fit: BoxFit.fitHeight, height: 100),
                   ),
-                  padding: EdgeInsets.only(top: 20),
                 ),
                 SizedBox(
+                  height: (constraints.maxHeight - constraints.minHeight) * 0.5,
                   child: Container(
+                    decoration: BoxDecoration(
+                      color: context.color.container.background,
+                      borderRadius: BorderRadius.circular(10),
+                      boxShadow:
+                          (Theme.of(context).brightness == Brightness.light)
+                              ? wsBoxShadow()
+                              : null,
+                    ),
+                    padding: EdgeInsets.all(8),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -87,7 +98,14 @@ class _CheckoutPaymentTypePageState extends NyPage<CheckoutPaymentTypePage> {
                                         Theme.of(context).textTheme.bodyLarge,
                                   ),
                                 )
-                              : ListView.separated(
+                              // Transparent Material so the tiles have a
+                              // Material ancestor above the decorated
+                              // container - without it their ink splash is
+                              // painted behind the container's background and
+                              // Flutter asserts on it in debug.
+                              : Material(
+                                  type: MaterialType.transparency,
+                                  child: ListView.separated(
                                   itemCount: _paymentTypes.length,
                                   itemBuilder:
                                       (BuildContext context, int index) {
@@ -132,25 +150,15 @@ class _CheckoutPaymentTypePageState extends NyPage<CheckoutPaymentTypePage> {
                                   separatorBuilder: (cxt, i) => Divider(
                                     color: Colors.black12,
                                   ),
-                                ),
+                                )),
                         ),
-                        LinkButton(
-                          title: trans("CANCEL"),
-                          action: () => Navigator.pop(context),
+                        Button.textOnly(
+                          text: trans("CANCEL"),
+                          onPressed: () => Navigator.pop(context),
                         ),
                       ],
                     ),
-                    decoration: BoxDecoration(
-                      color: ThemeColor.get(context).backgroundContainer,
-                      borderRadius: BorderRadius.circular(10),
-                      boxShadow:
-                          (Theme.of(context).brightness == Brightness.light)
-                              ? wsBoxShadow()
-                              : null,
-                    ),
-                    padding: EdgeInsets.all(8),
                   ),
-                  height: (constraints.maxHeight - constraints.minHeight) * 0.5,
                 ),
               ],
             ),

@@ -38,18 +38,19 @@ class _AccountOrderDetailPageState extends NyPage<AccountOrderDetailPage> {
     return Scaffold(
       appBar: AppBar(
         leading: Container(
+          margin: EdgeInsets.only(left: 0),
           child: IconButton(
             icon: Icon(Icons.arrow_back_ios),
             onPressed: () => Navigator.pop(context),
           ),
-          margin: EdgeInsets.only(left: 0),
         ),
         title: Text("${trans("Order").capitalize()} ${_order?.name}"),
         centerTitle: true,
       ),
       resizeToAvoidBottomInset: false,
       body: SafeAreaWidget(
-        child: Column(
+        child: afterNotNull(_order,
+            child: () => Column(
           crossAxisAlignment: CrossAxisAlignment.center,
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
@@ -94,6 +95,15 @@ class _AccountOrderDetailPageState extends NyPage<AccountOrderDetailPage> {
             Container(
               margin: EdgeInsets.only(top: 10, bottom: 10),
               padding: EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(8),
+                boxShadow: (Theme.of(context).brightness == Brightness.light)
+                    ? wsBoxShadow()
+                    : null,
+                color: (Theme.of(context).brightness == Brightness.light)
+                    ? Colors.white
+                    : Color(0xFF2C2C2C),
+              ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -121,15 +131,6 @@ class _AccountOrderDetailPageState extends NyPage<AccountOrderDetailPage> {
                     ),
                   ),
                 ],
-              ),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(8),
-                boxShadow: (Theme.of(context).brightness == Brightness.light)
-                    ? wsBoxShadow()
-                    : null,
-                color: (Theme.of(context).brightness == Brightness.light)
-                    ? Colors.white
-                    : Color(0xFF2C2C2C),
               ),
             ),
             Expanded(
@@ -216,12 +217,12 @@ class _AccountOrderDetailPageState extends NyPage<AccountOrderDetailPage> {
               ),
             ),
           ],
-        ),
+        )),
       ),
     );
   }
 
-  _fetchOrder(String? orderId) async {
+  Future<void> _fetchOrder(String? orderId) async {
     if (orderId == null) {
       return;
     }

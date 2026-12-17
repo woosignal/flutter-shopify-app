@@ -8,76 +8,50 @@ import 'package:woosignal_shopify_api/woosignal_shopify_api.dart';
 
 class FirebaseProvider implements NyProvider {
   @override
-  boot(Nylo nylo) async {
-    return null;
+  setup(Nylo nylo) async {
+    // Firebase is initialised in boot(), once the store config is known.
+    return nylo;
   }
 
   @override
-  afterBoot(Nylo nylo) async {
+  boot(Nylo nylo) async {
     // Shopify
-    if (AppHelper.instance.shopifyAppConfig != null) {
-      bool? firebaseFcmIsEnabled = isFirebaseEnabled();
-      firebaseFcmIsEnabled = false;
+    if (AppHelper.instance.shopifyAppConfig == null) return;
 
-      if (firebaseFcmIsEnabled != true) return;
+    if (isFirebaseEnabled() == false) return;
 
+    // DefaultFirebaseOptions.currentPlatform throws an UnsupportedError when
+    // the store has FCM enabled but no Firebase config on woosignal.com.
+    // That is an Error, not an Exception, so catch broadly here - a
+    // misconfigured Firebase must never stop push notifications' host app.
+    try {
       await Firebase.initializeApp(
         options: DefaultFirebaseOptions.currentPlatform,
       );
-
-      FirebaseMessaging messaging = FirebaseMessaging.instance;
-      NotificationSettings settings = await messaging.requestPermission(
-        alert: true,
-        announcement: false,
-        badge: true,
-        carPlay: false,
-        criticalAlert: false,
-        provisional: false,
-        sound: true,
-      );
-
-      if (settings.authorizationStatus != AuthorizationStatus.authorized) {
-        return;
-      }
-
-      String? token = await messaging.getToken();
-      if (token != null) {
-        WooSignalShopify.instance.setFcmToken(token);
-      }
+    } catch (e) {
+      NyLogger.error("Firebase failed to initialize, push notifications "
+          "are disabled for this session: $e");
+      return;
     }
 
-    // Shopify
-    if (AppHelper.instance.shopifyAppConfig != null) {
-      bool? firebaseFcmIsEnabled =
-          AppHelper.instance.shopifyAppConfig?.firebaseFcmIsEnabled;
+    FirebaseMessaging messaging = FirebaseMessaging.instance;
+    NotificationSettings settings = await messaging.requestPermission(
+      alert: true,
+      announcement: false,
+      badge: true,
+      carPlay: false,
+      criticalAlert: false,
+      provisional: false,
+      sound: true,
+    );
 
-      firebaseFcmIsEnabled ??= getEnv('FCM_ENABLED', defaultValue: false);
+    if (settings.authorizationStatus != AuthorizationStatus.authorized) {
+      return;
+    }
 
-      if (firebaseFcmIsEnabled != true) return;
-
-      await Firebase.initializeApp(
-        options: DefaultFirebaseOptions.currentPlatform,
-      );
-
-      FirebaseMessaging messaging = FirebaseMessaging.instance;
-      NotificationSettings settings = await messaging.requestPermission(
-        alert: true,
-        announcement: false,
-        badge: true,
-        carPlay: false,
-        criticalAlert: false,
-        provisional: false,
-        sound: true,
-      );
-
-      if (settings.authorizationStatus != AuthorizationStatus.authorized) {
-        return;
-      }
-
-      String? token = await messaging.getToken();
-      if (token != null) {
-        WooSignalShopify.instance.setFcmToken(token);
-      }
+    String? token = await messaging.getToken();
+    if (token != null) {
+      WooSignalShopify.instance.setFcmToken(token);
     }
   }
 }

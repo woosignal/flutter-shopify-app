@@ -43,9 +43,9 @@ class CheckoutPaymentTypeWidget extends StatelessWidget {
     );
   }
 
-  _actionPayWith() {
+  void _actionPayWith() {
     routeTo(CheckoutPaymentTypePage.path, onPop: (value) {
-      updateState(CheckoutConfirmationPage.path, data: {"refresh": true});
+      stateAction("refresh", state: CheckoutConfirmationPage.path);
     });
   }
 }

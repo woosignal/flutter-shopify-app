@@ -1,4 +1,4 @@
-//  StoreMob
+//  ShopMax
 //
 //  Created by Anthony Gordon.
 //  2021, WooSignal Ltd. All rights reserved.
@@ -71,7 +71,13 @@ class CartLineItem {
         variationOptions = json['variation_options'],
         taxable = json['taxable'],
         weight = double.parse((json['weight'] ?? 0).toString()),
-        metaData = json['metaData'];
+        // Both keys are snake_case: it is what toJson() writes and what the
+        // WooSignal cart-check response echoes back.
+        metaData = json['meta_data'] {
+    if (json['app_meta'] is Map) {
+      appMeta = Map<String, dynamic>.from(json['app_meta']);
+    }
+  }
 
   CartLineItem.fromProduct(CartProduct product)
       : title = product.title,

@@ -69,6 +69,19 @@ Future<ShopifyOrder> buildOrderShopify({bool markPaid = true}) async {
 
   BillingDetails? billingDetails = checkoutSession.billingDetails;
 
+  // Checkout only collects one phone number, on the billing form, so the
+  // shipping address falls back to it - carriers need a contact number to send
+  // delivery SMS and Shopify uses it as a fraud signal. Left null rather than
+  // sent as "" when a number genuinely wasn't given.
+  String? billingPhone = billingDetails?.billingAddress?.phoneNumber?.trim();
+  String? shippingPhone = billingDetails?.shippingAddress?.phoneNumber?.trim();
+  if (billingPhone?.isEmpty ?? false) {
+    billingPhone = null;
+  }
+  if (shippingPhone?.isEmpty ?? false) {
+    shippingPhone = null;
+  }
+
   // BILLING
   BillingAddress billing = BillingAddress();
   billing.firstName = billingDetails?.billingAddress?.firstName;
@@ -76,7 +89,7 @@ Future<ShopifyOrder> buildOrderShopify({bool markPaid = true}) async {
   billing.name = billingDetails?.billingAddress?.nameFull();
   billing.address1 = billingDetails?.billingAddress?.addressLine;
   billing.city = billingDetails?.billingAddress?.city;
-  billing.phone = '';
+  billing.phone = billingPhone;
   billing.company = null;
   billing.zip = billingDetails?.billingAddress?.postalCode;
   billing.country = billingDetails?.billingAddress?.customerCountry?.name;
@@ -101,7 +114,7 @@ Future<ShopifyOrder> buildOrderShopify({bool markPaid = true}) async {
   shipping.name = billingDetails?.shippingAddress?.nameFull();
   shipping.address1 = billingDetails?.shippingAddress?.addressLine;
   shipping.city = billingDetails?.shippingAddress?.city;
-  shipping.phone = '';
+  shipping.phone = shippingPhone ?? billingPhone;
   shipping.company = null;
   shipping.zip = billingDetails?.shippingAddress?.postalCode;
   shipping.latitude = null;
@@ -130,9 +143,16 @@ Future<ShopifyOrder> buildOrderShopify({bool markPaid = true}) async {
     order.shippingLines?.add(shippingLine);
   }
 
-  double taxAmount = 0;
-  order.taxesIncluded = shopifyApp.taxesIncluded;
-  taxAmount = double.parse(await Cart.getInstance.taxAmount());
+  // Tax is whatever Cart.taxAmount() worked out, and taxes_included tells
+  // Shopify how to read the line prices, so the total the order works out for
+  // itself lands on the same figure as transactions[0].amount. When the mode is
+  // unknown the app claims nothing and sends an empty tax_lines, leaving tax to
+  // the store's own settings.
+  ShopifyTaxMode taxMode = shopifyTaxMode(shopifyApp);
+  order.taxesIncluded = taxMode == ShopifyTaxMode.unknown
+      ? null
+      : taxMode == ShopifyTaxMode.included;
+  double taxAmount = parseWcPrice(await Cart.getInstance.taxAmount());
   order.taxLines = [];
   if (taxAmount > 0) {
     order.taxLines?.add(TaxLines(
@@ -141,7 +161,7 @@ Future<ShopifyOrder> buildOrderShopify({bool markPaid = true}) async {
         price: taxAmount));
   }
 
-  order.financialStatus = "authorized";
+  order.financialStatus = markPaid ? "paid" : "authorized";
   order.email = billingDetails?.billingAddress?.emailAddress;
   order.presentmentCurrency = shopifyApp.currencyMeta?.code;
 

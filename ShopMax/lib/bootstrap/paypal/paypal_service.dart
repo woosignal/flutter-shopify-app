@@ -1,127 +1,75 @@
-import 'dart:convert';
-import 'dart:async';
-import 'dart:convert' as convert;
-
-import '/app/networking/api_service.dart';
 import 'package:nylo_framework/nylo_framework.dart';
+import 'package:woosignal_shopify_api/woosignal_shopify_api.dart';
 
+/// PayPal checkout, through WooSignal.
+///
+/// WooSignal creates and executes the payment with the PayPal client ID and
+/// secret saved for your store on woosignal.com. The PayPal secret is a
+/// server-side credential, so it is never put in the app, where anyone could
+/// extract it from a build.
 class PaypalServices {
-  final String clientId, secretKey;
-  final bool sandboxMode;
-  PaypalServices({
-    required this.clientId,
-    required this.secretKey,
-    required this.sandboxMode,
-  });
+  /// Creates a PayPal payment for [transactions].
+  ///
+  /// On success the map has the `paymentId`, the PayPal `approvalUrl` to open
+  /// for the buyer, and the `returnUrl` and `cancelUrl` PayPal sends them to
+  /// afterwards.
+  Future<Map> createPaypalPayment(List<Map<String, dynamic>> transactions,
+      {String? note}) async {
+    PayPalCheckoutResponse response = await WooSignalShopify.instance
+        .payPalCreatePayment(transactions: transactions, noteToPayer: note);
 
-  getAccessToken() async {
-    String baseUrl = sandboxMode
-        ? "https://api-m.sandbox.paypal.com"
-        : "https://api.paypal.com";
-
-    try {
-      var authToken = base64.encode(
-        utf8.encode("$clientId:$secretKey"),
-      );
-      final body = await api<ApiService>(
-          (request) => request
-              .post('$baseUrl/v1/oauth2/token?grant_type=client_credentials'),
-          headers: {
-            'Authorization': 'Basic $authToken',
-            'Content-Type': 'application/x-www-form-urlencoded'
-          });
-
-      return {
-        'error': false,
-        'message': "Success",
-        'token': body["access_token"]
-      };
-    } on DioException {
-      return {
-        'error': true,
-        'message': "Your PayPal credentials seems incorrect"
-      };
-    } catch (e) {
-      return {
-        'error': true,
-        'message': "Unable to proceed, check your internet connection."
-      };
-    }
-  }
-
-  Future<Map> createPaypalPayment(
-    transactions,
-    accessToken,
-  ) async {
-    String domain = sandboxMode
-        ? "https://api.sandbox.paypal.com"
-        : "https://api.paypal.com";
-
-    try {
-      final response = await Dio().post('$domain/v1/payments/payment',
-          data: jsonEncode(transactions),
-          options: Options(
-            headers: {
-              'Authorization': 'Bearer $accessToken',
-              'Content-Type': 'application/json'
-            },
-          ));
-
-      final body = response.data;
-      if (body["links"] != null && body["links"].length > 0) {
-        List links = body["links"];
-
-        String executeUrl = "";
-        String approvalUrl = "";
-        final item = links.firstWhere((o) => o["rel"] == "approval_url",
-            orElse: () => null);
-        if (item != null) {
-          approvalUrl = item["href"];
-        }
-        final item1 =
-            links.firstWhere((o) => o["rel"] == "execute", orElse: () => null);
-        if (item1 != null) {
-          executeUrl = item1["href"];
-        }
-        return {"executeUrl": executeUrl, "approvalUrl": approvalUrl};
-      }
-      return {};
-    } on DioException catch (e) {
+    if (!response.isSuccessful ||
+        response.paymentId == null ||
+        response.approvalUrl == null ||
+        response.returnUrl == null ||
+        response.cancelUrl == null) {
+      NyLogger.error(
+          "PayPal createPaypalPayment failed (${response.status}): ${response.message}");
       return {
         'error': true,
         'message': "Payment Failed.",
-        'data': e.response?.data,
+        'status': response.status,
       };
-    } catch (e) {
-      rethrow;
     }
+
+    return {
+      'error': false,
+      'paymentId': response.paymentId,
+      'approvalUrl': response.approvalUrl,
+      'returnUrl': response.returnUrl,
+      'cancelUrl': response.cancelUrl,
+    };
   }
 
-  Future<Map> executePayment(
-    url,
-    payerId,
-    accessToken,
-  ) async {
-    try {
-      final response = await Dio().post(url,
-          data: convert.jsonEncode({"payer_id": payerId}),
-          options: Options(
-            headers: {
-              'Authorization': 'Bearer $accessToken',
-              'Content-Type': 'application/json'
-            },
-          ));
+  /// Executes the payment [paymentId] the buyer [payerId] approved.
+  ///
+  /// On success `data` is PayPal's executed payment and `saleId` the PayPal
+  /// sale.
+  Future<Map> executePayment(String paymentId, String payerId) async {
+    PayPalCheckoutResponse response = await WooSignalShopify.instance
+        .payPalExecutePayment(paymentId: paymentId, payerId: payerId);
 
-      final body = response.data;
-      return {'error': false, 'message': "Success", 'data': body};
-    } on DioException catch (e) {
+    if (!response.isSuccessful) {
+      // Payment CAPTURE path. If this fails the buyer may already have approved
+      // the payment, so the log is the only record tying the attempt to a payer.
+      NyLogger.error(
+          "PayPal executePayment failed for paymentId=$paymentId payerId=$payerId "
+          "(${response.status}): ${response.message}");
+
+      // 'message' must stay a String: it is rendered to the user.
       return {
         'error': true,
         'message': "Payment Failed.",
-        'data': e.response?.data,
+        'status': response.status,
+        'data': null,
       };
-    } catch (e) {
-      return {'error': true, 'message': e, 'exception': true, 'data': null};
     }
+
+    return {
+      'error': false,
+      'message': "Success",
+      'data': response.payment,
+      'saleId': response.saleId,
+    };
   }
 }

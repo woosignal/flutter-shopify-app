@@ -11,10 +11,11 @@
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
 import '/bootstrap/helpers.dart';
-import '/resources/widgets/buttons.dart';
+import '/resources/widgets/buttons/buttons.dart';
 import 'product_quantity_widget.dart';
 import 'package:nylo_framework/nylo_framework.dart';
 import 'package:woosignal_shopify_api/models/product.dart' as ws_shopify;
+import '/bootstrap/extensions.dart';
 
 class ProductDetailFooterActionsWidget extends StatelessWidget {
   const ProductDetailFooterActionsWidget(
@@ -26,8 +27,8 @@ class ProductDetailFooterActionsWidget extends StatelessWidget {
       required this.onRemoveQuantity});
   final ws_shopify.Product? product;
   final Function onAddToCart;
-  final Function onAddQuantity;
-  final Function onRemoveQuantity;
+  final void Function() onAddQuantity;
+  final void Function() onRemoveQuantity;
   final int quantity;
 
   @override
@@ -36,7 +37,7 @@ class ProductDetailFooterActionsWidget extends StatelessWidget {
       height: 140,
       padding: EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
-        color: ThemeColor.get(context).background,
+        color: context.color.general.background,
         boxShadow: [
           BoxShadow(
             color: Colors.black12,
@@ -71,7 +72,7 @@ class ProductDetailFooterActionsWidget extends StatelessWidget {
                       Icons.remove_circle_outline,
                       size: 28,
                     ),
-                    onPressed: onRemoveQuantity as void Function()?,
+                    onPressed: onRemoveQuantity,
                   ),
                   if (product != null) ProductQuantity(productId: product!.id!),
                   IconButton(
@@ -79,7 +80,7 @@ class ProductDetailFooterActionsWidget extends StatelessWidget {
                       Icons.add_circle_outline,
                       size: 28,
                     ),
-                    onPressed: onAddQuantity as void Function()?,
+                    onPressed: onAddQuantity,
                   ),
                 ],
               )
@@ -91,6 +92,7 @@ class ProductDetailFooterActionsWidget extends StatelessWidget {
             children: <Widget>[
               Flexible(
                   child: Align(
+                alignment: Alignment.centerLeft,
                 child: AutoSizeText(
                   formatStringCurrency(
                       total:
@@ -98,12 +100,11 @@ class ProductDetailFooterActionsWidget extends StatelessWidget {
                   style: Theme.of(context).textTheme.headlineMedium,
                   textAlign: TextAlign.center,
                 ),
-                alignment: Alignment.centerLeft,
               )),
               Flexible(
-                child: PrimaryButton(
-                  title: trans("Add to cart"),
-                  action: onAddToCart,
+                child: Button.primary(
+                  text: trans("Add to cart"),
+                  onPressed: () => onAddToCart(),
                 ),
               ),
             ],

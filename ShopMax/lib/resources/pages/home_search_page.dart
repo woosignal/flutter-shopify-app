@@ -11,7 +11,7 @@
 import 'package:flutter/material.dart';
 import '/resources/pages/product_search_page.dart';
 import '/bootstrap/app_helper.dart';
-import '/resources/widgets/buttons.dart';
+import '/resources/widgets/buttons/buttons.dart';
 import '/resources/widgets/safearea_widget.dart';
 import 'package:nylo_framework/nylo_framework.dart';
 import '/resources/widgets/woosignal_ui.dart';
@@ -25,13 +25,13 @@ class HomeSearchPage extends NyStatefulWidget {
 class _HomeSearchPageState extends NyPage<HomeSearchPage> {
   final TextEditingController _txtSearchController = TextEditingController();
 
-  _actionSearch() {
+  void _actionSearch() {
     String search = _txtSearchController.text;
-    validate(
-        rules: {
-          "search": [search, "not_empty"]
-        },
-        onSuccess: () {
+    check((validators) {
+      validators.add(FormValidator.notEmpty().that(search, "search"));
+    }, onValidationError: (_) {
+      showToastSorry(description: trans("Please enter a search term"));
+    }, onSuccess: () {
           routeTo(ProductSearchPage.path, data: search, onPop: (value) {
             if (["notic", "compo"]
                     .contains(AppHelper.instance.shopifyAppConfig?.theme) ==
@@ -54,21 +54,24 @@ class _HomeSearchPageState extends NyPage<HomeSearchPage> {
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            NyTextField.compact(
-              decoration: InputDecoration(prefixIcon: Icon(Icons.search)),
+            TextField(
+              decoration: InputDecoration(
+                prefixIcon: Icon(Icons.search),
+                filled: true,
+                fillColor: Colors.grey.shade100,
+              ),
               controller: _txtSearchController,
               style: Theme.of(context).textTheme.displaySmall,
               keyboardType: TextInputType.text,
               autocorrect: false,
-              autoFocus: true,
-              backgroundColor: Colors.grey.shade100,
+              autofocus: true,
               textCapitalization: TextCapitalization.sentences,
             ),
             Container(
               margin: EdgeInsets.only(top: 10),
-              child: PrimaryButton(
-                title: trans("Search"),
-                action: _actionSearch,
+              child: Button.primary(
+                text: trans("Search"),
+                onPressed: _actionSearch,
               ),
             )
           ],

@@ -17,13 +17,17 @@ import '/bootstrap/helpers.dart';
 import '/resources/widgets/cached_image_widget.dart';
 import 'package:nylo_framework/nylo_framework.dart';
 
-class WishListPage extends NyStatefulWidget {
-  static RouteView path = ("/wishlist", (_) => WishListPage());
+class WishlistPage extends NyStatefulWidget {
+  static RouteView path = ("/wishlist", (_) => WishlistPage());
 
-  WishListPage({super.key}) : super(child: () => _WishListPageState());
+  /// State name of the wishlist [CollectionView].
+  /// (Not `state` - NyStatefulWidget already defines an instance `state`.)
+  static String collectionState = "wishlist_products";
+
+  WishlistPage({super.key}) : super(child: () => _WishlistPageState());
 }
 
-class _WishListPageState extends NyPage<WishListPage> {
+class _WishlistPageState extends NyPage<WishlistPage> {
   @override
   Widget view(BuildContext context) {
     return Scaffold(
@@ -32,7 +36,8 @@ class _WishListPageState extends NyPage<WishListPage> {
         title: Text(trans("Wishlist")),
       ),
       body: SafeAreaWidget(
-        child: NyListView.separated(
+        child: CollectionView.separated(
+          stateName: WishlistPage.collectionState,
           separatorBuilder: (context, index) => Divider(
             height: 1,
             color: Colors.grey.shade100,
@@ -46,14 +51,16 @@ class _WishListPageState extends NyPage<WishListPage> {
                 (api) => api.getProductsRestApi(ids: favouriteProducts)));
             return products;
           },
-          child: (context, product) {
-            product as Product;
+          builder: (context, item) {
+            final product = item.data as Product;
             return Container(
               height: 160,
               margin: EdgeInsets.symmetric(vertical: 16),
               child: Row(
                 children: [
-                  Container(
+                  SizedBox(
+                    width: MediaQuery.of(context).size.width / 3.5,
+                    height: 160,
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(16),
                       child: CachedImageWidget(
@@ -63,42 +70,38 @@ class _WishListPageState extends NyPage<WishListPage> {
                         width: double.infinity,
                       ),
                     ),
-                    width: MediaQuery.of(context).size.width / 3.5,
-                    height: 160,
                   ).paddingOnly(right: 8),
                   Expanded(
-                    child: Container(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.spaceAround,
-                        children: [
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              IconButton(
-                                alignment: Alignment.topRight,
-                                icon: Icon(
-                                  Icons.favorite,
-                                  color: Colors.red,
-                                ),
-                                onPressed: () =>
-                                    _removeFromWishlist(product.id.toString()),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            IconButton(
+                              alignment: Alignment.topRight,
+                              icon: Icon(
+                                Icons.favorite,
+                                color: Colors.red,
                               ),
-                            ],
-                          ),
-                          Text(
-                            product.title ?? "",
-                            style: textTheme.headlineSmall,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          Text(
-                            product.price.toMoney(),
-                            style: textTheme.bodyLarge,
-                          ).fontWeightBold().paddingOnly(top: 14),
-                        ],
-                      ),
+                              onPressed: () =>
+                                  _removeFromWishlist(product.id.toString()),
+                            ),
+                          ],
+                        ),
+                        Text(
+                          product.title ?? "",
+                          style: textTheme.headlineSmall,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        Text(
+                          product.price.toMoney(),
+                          style: textTheme.bodyLarge,
+                        ).fontWeightBold().paddingOnly(top: 14),
+                      ],
                     ),
                   ),
                 ],
@@ -121,7 +124,7 @@ class _WishListPageState extends NyPage<WishListPage> {
                     style: Theme.of(context)
                         .textTheme
                         .titleLarge!
-                        .setColor(context, (color) => color.content))
+                        .setColor(context, (color) => color.general.content))
               ],
             ),
           ),
@@ -130,14 +133,15 @@ class _WishListPageState extends NyPage<WishListPage> {
     );
   }
 
-  _removeFromWishlist(String productId) async {
+  Future<void> _removeFromWishlist(String productId) async {
     await removeWishlistProduct(productId: productId);
+    if (!mounted) return;
     showToastNotification(
       context,
       title: trans('Success'),
-      icon: Icons.shopping_cart,
       description: trans('Item removed'),
     );
-    setState(() {});
+    CollectionView.stateActions(WishlistPage.collectionState)
+        .refreshData();
   }
 }

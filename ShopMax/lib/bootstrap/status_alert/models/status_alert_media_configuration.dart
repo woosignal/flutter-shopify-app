@@ -1,4 +1,4 @@
-//  Label StoreMax
+//  ShopMax
 //
 //  Created by Anthony Gordon.
 //  2025, WooSignal Ltd. All rights reserved.

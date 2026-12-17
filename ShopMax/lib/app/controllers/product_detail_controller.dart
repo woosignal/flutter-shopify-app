@@ -14,7 +14,8 @@ import '/app/models/cart.dart';
 import '/app/models/cart_line_item.dart';
 import '/bootstrap/enums/wishlist_action_enums.dart';
 import '/bootstrap/helpers.dart';
-import '/resources/widgets/buttons.dart';
+import '/resources/pages/product_detail_page.dart';
+import '/resources/widgets/buttons/buttons.dart';
 import '/resources/widgets/cart_quantity_widget.dart';
 import '/resources/widgets/product_quantity_widget.dart';
 import '/resources/widgets/woosignal_ui.dart';
@@ -27,42 +28,47 @@ class ProductDetailController extends Controller {
   ws_shopify.Variants? variant;
   final Map<int, dynamic> _tmpAttributeObj = {};
 
-  addQuantityTapped({Function? onSuccess}) {
+  /// Whether [product] is in the wishlist. The page reads it once the product
+  /// has loaded and [toggleWishList] keeps it current, so the heart is drawn
+  /// without reading storage on every rebuild.
+  bool isInWishlist = false;
+
+  void addQuantityTapped() {
     if (variant?.inventoryPolicy == "deny") {
       if (quantity >= (variant?.inventoryQuantity ?? 0)) {
         showToastNotification(context!,
             title: trans("Maximum quantity reached"),
             description:
                 "${trans("Sorry, only")} ${variant?.inventoryQuantity} ${trans("left")}",
-            style: ToastNotificationStyleType.info);
+            id: 'info');
         return;
       }
     }
 
     if (quantity != 0) {
       quantity++;
-      if (onSuccess != null) {
-        onSuccess();
-      }
-      updateState(ProductQuantity.state,
-          data: {"product_id": product?.id, "quantity": quantity});
+      _quantityChanged();
     }
   }
 
-  removeQuantityTapped({Function? onSuccess}) {
+  void removeQuantityTapped() {
     if ((quantity - 1) >= 1) {
       quantity--;
-      if (onSuccess != null) {
-        onSuccess();
-      }
-      updateState(ProductQuantity.state,
-          data: {"product_id": product?.id, "quantity": quantity});
+      _quantityChanged();
     }
   }
 
-  toggleWishList(
-      {required Function onSuccess,
-      required WishlistAction wishlistAction}) async {
+  /// Publish a quantity change.
+  /// The [ProductQuantity] widget renders the number and the page renders the
+  /// line total beside it, so both have to be told.
+  void _quantityChanged() {
+    stateAction("set_quantity",
+        state: ProductQuantity.state,
+        data: {"product_id": product?.id, "quantity": quantity});
+    stateAction("refresh", state: ProductDetailPage.path);
+  }
+
+  Future<void> toggleWishList({required WishlistAction wishlistAction}) async {
     String subtitleMsg;
     if (product == null) {
       return;
@@ -74,15 +80,16 @@ class ProductDetailController extends Controller {
       await saveWishlistProduct(productId: product!.id.toString());
       subtitleMsg = trans("This product has been added to your wishlist");
     }
+    isInWishlist = wishlistAction == WishlistAction.add;
     showStatusAlert(
-      context,
+      context!,
       title: trans("Success"),
       subtitle: subtitleMsg,
       icon: Icons.favorite,
       duration: 1,
     );
 
-    onSuccess();
+    stateAction("refresh", state: ProductDetailPage.path);
   }
 
   ws_shopify.Variants? findProductVariation() {
@@ -124,23 +131,23 @@ class ProductDetailController extends Controller {
     );
   }
 
-  itemAddToCart(
+  Future<void> itemAddToCart(
       {required CartLineItem cartLineItem, Function? onSuccess}) async {
     await Cart.getInstance.addToCart(cartLineItem: cartLineItem);
     showStatusAlert(
-      context,
+      context!,
       title: trans("Success"),
       subtitle: trans("Added to cart"),
       duration: 1,
       icon: Icons.add_shopping_cart,
     );
-    updateState(CartQuantity.state);
+    stateAction("refresh", state: CartQuantity.state);
     if (onSuccess != null) {
       onSuccess();
     }
   }
 
-  _modalBottomSheetAttributes() {
+  void _modalBottomSheetAttributes() {
     List<ws_shopify.Options> options = product?.options ?? [];
 
     wsModalBottom(
@@ -177,6 +184,7 @@ class ProductDetailController extends Controller {
           ),
         ),
         padding: EdgeInsets.only(top: 10),
+        margin: EdgeInsets.only(bottom: 10),
         child: Column(
           children: <Widget>[
             Text(
@@ -197,9 +205,9 @@ class ProductDetailController extends Controller {
                   : ""),
               style: Theme.of(context!).textTheme.titleMedium,
             ),
-            PrimaryButton(
-                title: trans("Add to cart"),
-                action: () async {
+            Button.primary(
+                text: trans("Add to cart"),
+                onPressed: () async {
                   if ((product?.options ?? []).length !=
                       _tmpAttributeObj.values.length) {
                     showToastOops(
@@ -241,7 +249,6 @@ class ProductDetailController extends Controller {
                 }),
           ],
         ),
-        margin: EdgeInsets.only(bottom: 10),
       ),
     );
   }
@@ -258,7 +265,7 @@ class ProductDetailController extends Controller {
     );
   }
 
-  addItemToCart() async {
+  Future<void> addItemToCart() async {
     CartLineItem cartLineItem = CartLineItem(
       title: product?.title,
       productId: product?.id,
@@ -278,7 +285,7 @@ class ProductDetailController extends Controller {
       return;
     }
     if (!(product?.defaultVariant?.canPurchase ?? false)) {
-      showToastSorry(description: "This item is out of stock");
+      showToastSorry(description: "This item is out of stock".tr());
       return;
     }
 

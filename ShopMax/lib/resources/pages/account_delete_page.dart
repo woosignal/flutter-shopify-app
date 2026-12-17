@@ -11,7 +11,7 @@
 import 'package:flutter/material.dart';
 import '/app/events/delete_account_event.dart';
 import '/app/events/logout_event.dart';
-import '/resources/widgets/buttons.dart';
+import '/resources/widgets/buttons/buttons.dart';
 import '/resources/widgets/safearea_widget.dart';
 import 'package:nylo_framework/nylo_framework.dart';
 
@@ -55,12 +55,12 @@ class _AccountDeletePageState extends NyPage<AccountDeletePage> {
             crossAxisAlignment: CrossAxisAlignment.center,
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              PrimaryButton(
-                title: trans("Yes, delete my account"),
+              Button.primary(
+                text: trans("Yes, delete my account"),
                 isLoading: isLocked('delete_account'),
-                action: _deleteAccount,
+                onPressed: _deleteAccount,
               ),
-              LinkButton(title: trans("Back"), action: pop)
+              Button.textOnly(text: trans("Back"), onPressed: pop)
             ],
           )
         ],
@@ -68,7 +68,7 @@ class _AccountDeletePageState extends NyPage<AccountDeletePage> {
     );
   }
 
-  _deleteAccount() async {
+  Future<void> _deleteAccount() async {
     confirmAction(() async {
       await lockRelease('delete_account', perform: () async {
         await event<DeleteAccountEvent>();

@@ -16,7 +16,7 @@ import '/resources/pages/account_shipping_details_page.dart';
 import 'package:nylo_framework/nylo_framework.dart';
 
 class AccountDetailSettings extends StatefulWidget {
-  AccountDetailSettings({super.key});
+  const AccountDetailSettings({super.key});
 
   static String state = "account_detail_settings";
 
@@ -30,13 +30,7 @@ class _AccountDetailSettingsState extends NyState<AccountDetailSettings> {
   }
 
   @override
-  get init => () async {};
-
-  @override
-  stateUpdated(dynamic data) async {}
-
-  @override
-  Widget build(BuildContext context) {
+  Widget view(BuildContext context) {
     return ListView(
       children: <Widget>[
         Card(

@@ -9,8 +9,6 @@
 //  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 
 import '/app/models/customer_country.dart';
-import '/app/models/default_shipping.dart';
-import '/bootstrap/helpers.dart';
 
 class CustomerAddress {
   String? firstName;
@@ -105,8 +103,9 @@ class CustomerAddress {
     data['address_line'] = addressLine;
     data['city'] = city;
     data['postal_code'] = postalCode;
-    data['state'] = customerCountry!.state;
-    data['country'] = customerCountry!.name;
+    // The country and its state are written once, under 'customer_country'.
+    // They used to be duplicated here as a raw DefaultShippingState and a bare
+    // country name that fromJson never read back.
     if (phoneNumber != null && phoneNumber != "") {
       data['phone_number'] = phoneNumber;
     }
@@ -116,44 +115,5 @@ class CustomerAddress {
       data['customer_country'] = customerCountry!.toJson();
     }
     return data;
-  }
-
-  fromWpMetaData(Map<String, dynamic> data) async {
-    if (data.containsKey('first_name')) {
-      firstName = data['first_name'];
-    }
-
-    if (data.containsKey('last_name')) {
-      lastName = data['last_name'];
-    }
-
-    if (data.containsKey('address_1')) {
-      addressLine = data['address_1'];
-    }
-
-    if (data.containsKey('city')) {
-      city = data['city'];
-    }
-
-    if (data.containsKey('postcode')) {
-      postalCode = data['postcode'];
-    }
-
-    if (data.containsKey('email')) {
-      emailAddress = data['email'];
-    }
-
-    if (data.containsKey('phone')) {
-      phoneNumber = data['phone'];
-    }
-
-    if (data.containsKey('country')) {
-      DefaultShipping? defaultShipping =
-          await findCountryMetaForShipping(data['country']);
-      if (defaultShipping == null) {
-        return;
-      }
-      customerCountry = CustomerCountry.fromWpMeta(data, defaultShipping);
-    }
   }
 }

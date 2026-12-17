@@ -5,11 +5,11 @@ import 'package:nylo_framework/nylo_framework.dart';
 class ProductNotificationEvent implements NyEvent {
   @override
   final listeners = {
-    DefaultListener: DefaultListener(),
+    _DefaultListener: _DefaultListener(),
   };
 }
 
-class DefaultListener extends NyListener {
+class _DefaultListener extends NyListener {
   @override
   handle(dynamic event) async {
     RemoteMessage message = event['RemoteMessage'];
@@ -18,7 +18,13 @@ class DefaultListener extends NyListener {
       return;
     }
 
-    routeTo(ProductDetailPage.path,
-        data: int.parse(message.data['product_id']));
+    // The payload is whatever the sender put in it, so it is validated as a
+    // number and then passed as the String the page reads.
+    int? productId = int.tryParse("${message.data['product_id']}");
+    if (productId == null) {
+      return;
+    }
+
+    routeTo(ProductDetailPage.path, data: productId.toString());
   }
 }

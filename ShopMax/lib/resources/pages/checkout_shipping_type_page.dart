@@ -13,13 +13,14 @@ import '/app/models/cart_line_item.dart';
 import '../../app/models/checkout_session.dart';
 import '/app/models/shipping_type.dart';
 import '/bootstrap/helpers.dart';
-import '/resources/widgets/buttons.dart';
+import '/resources/widgets/buttons/buttons.dart';
 import '/resources/widgets/safearea_widget.dart';
 import '/resources/widgets/woosignal_ui.dart';
 import 'package:nylo_framework/nylo_framework.dart';
 import 'package:woosignal_shopify_api/models/shopify_shipping_method.dart';
 import 'package:woosignal_shopify_api/models/shopify_shipping_zone.dart';
 import '/app/models/cart.dart';
+import '/bootstrap/extensions.dart';
 
 class CheckoutShippingTypePage extends NyStatefulWidget {
   static RouteView path =
@@ -38,7 +39,10 @@ class _CheckoutShippingTypePageState extends NyPage<CheckoutShippingTypePage> {
         await _getShippingMethods();
       };
 
-  _getShippingMethods() async {
+  Future<void> _getShippingMethods() async {
+    // Refilled, not appended to: a second call would otherwise list every
+    // method twice.
+    _shippingMethods.clear();
     _shipping = await appWooSignalShopify((api) => api.fetchShippingZones());
 
     CheckoutSession checkoutSession = CheckoutSession.getInstance;
@@ -180,6 +184,7 @@ class _CheckoutShippingTypePageState extends NyPage<CheckoutShippingTypePage> {
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: <Widget>[
                 Padding(
+                  padding: EdgeInsets.only(top: 20),
                   child: Center(
                     child: Image.asset(
                       getImageAsset('shipping_icon.png'),
@@ -190,24 +195,34 @@ class _CheckoutShippingTypePageState extends NyPage<CheckoutShippingTypePage> {
                       fit: BoxFit.fitHeight,
                     ),
                   ),
-                  padding: EdgeInsets.only(top: 20),
                 ),
                 SizedBox(
+                  height: (constraints.maxHeight - constraints.minHeight) * 0.5,
                   child: Container(
+                    decoration: BoxDecoration(
+                      color: context.color.container.background,
+                      borderRadius: BorderRadius.circular(10),
+                      boxShadow:
+                          (Theme.of(context).brightness == Brightness.light)
+                              ? wsBoxShadow()
+                              : null,
+                    ),
+                    padding: EdgeInsets.all(8),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       mainAxisAlignment: MainAxisAlignment.spaceAround,
                       children: <Widget>[
                         Expanded(
                           child: afterLoad(
-                              child: () => NyListView.separated(
+                              child: () => CollectionView.separated(
                                     separatorBuilder: (context, index) =>
                                         Divider(
                                       color: Colors.black12,
                                     ),
-                                    child:
-                                        (BuildContext context, shippingMethod) {
-                                      shippingMethod as ShippingMethod;
+                                    builder:
+                                        (BuildContext context, item) {
+                                      final shippingMethod =
+                                          item.data as ShippingMethod;
 
                                       return ListTile(
                                         contentPadding: EdgeInsets.only(
@@ -258,23 +273,13 @@ class _CheckoutShippingTypePageState extends NyPage<CheckoutShippingTypePage> {
                                     },
                                   )),
                         ),
-                        LinkButton(
-                          title: trans("CANCEL"),
-                          action: () => Navigator.pop(context),
+                        Button.textOnly(
+                          text: trans("CANCEL"),
+                          onPressed: () => Navigator.pop(context),
                         ),
                       ],
                     ),
-                    decoration: BoxDecoration(
-                      color: ThemeColor.get(context).backgroundContainer,
-                      borderRadius: BorderRadius.circular(10),
-                      boxShadow:
-                          (Theme.of(context).brightness == Brightness.light)
-                              ? wsBoxShadow()
-                              : null,
-                    ),
-                    padding: EdgeInsets.all(8),
                   ),
-                  height: (constraints.maxHeight - constraints.minHeight) * 0.5,
                 ),
               ],
             ),
@@ -284,7 +289,7 @@ class _CheckoutShippingTypePageState extends NyPage<CheckoutShippingTypePage> {
     );
   }
 
-  _handleCheckoutTapped(ShippingMethod shippingMethod) async {
+  Future<void> _handleCheckoutTapped(ShippingMethod shippingMethod) async {
     ShippingType shippingType = ShippingType();
     shippingType.shippingMethod = shippingMethod;
 

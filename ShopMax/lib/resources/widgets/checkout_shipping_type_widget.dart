@@ -30,7 +30,7 @@ class CheckoutShippingTypeWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    bool hasDisableShipping = wooSignalApp!.disableShipping == 1;
+    bool hasDisableShipping = wooSignalApp?.disableShipping == true;
     if (hasDisableShipping == true) {
       return SizedBox.shrink();
     }
@@ -47,7 +47,7 @@ class CheckoutShippingTypeWidget extends StatelessWidget {
     );
   }
 
-  _actionSelectShipping() {
+  void _actionSelectShipping() {
     CustomerAddress? shippingAddress =
         checkoutSession.billingDetails!.shippingAddress;
     if (shippingAddress == null || shippingAddress.customerCountry == null) {
@@ -55,12 +55,12 @@ class CheckoutShippingTypeWidget extends StatelessWidget {
         context,
         title: trans("Oops"),
         description: trans("Add your shipping details first"),
-        icon: Icons.local_shipping,
+        id: 'warning',
       );
       return;
     }
     routeTo(CheckoutShippingTypePage.path, onPop: (value) {
-      updateState(CheckoutConfirmationPage.path, data: {"refresh": true});
+      stateAction("refresh", state: CheckoutConfirmationPage.path);
     });
   }
 }

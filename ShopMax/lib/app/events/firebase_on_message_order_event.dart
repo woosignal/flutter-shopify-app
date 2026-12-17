@@ -7,11 +7,11 @@ import 'package:nylo_framework/nylo_framework.dart';
 class FirebaseOnMessageOrderEvent implements NyEvent {
   @override
   final listeners = {
-    DefaultListener: DefaultListener(),
+    _DefaultListener: _DefaultListener(),
   };
 }
 
-class DefaultListener extends NyListener {
+class _DefaultListener extends NyListener {
   @override
   handle(dynamic event) async {
     RemoteMessage message = event['RemoteMessage'];
@@ -20,7 +20,7 @@ class DefaultListener extends NyListener {
   }
 
   /// Update the notification icon state
-  _updateNotificationIconState(RemoteMessage message) async {
+  Future<void> _updateNotificationIconState(RemoteMessage message) async {
     String title = getEnv('APP_NAME');
     if (message.notification?.title != null) {
       title = message.notification!.title!;
@@ -31,7 +31,7 @@ class DefaultListener extends NyListener {
     }
 
     await NyNotification.addNotification(title, body, meta: message.data);
-    updateState(NotificationIcon.state);
-    StateAction.refreshPage(NotificationsPage.path);
+    stateAction("refresh", state: NotificationIcon.state);
+    stateAction("refresh", state: NotificationsPage.path);
   }
 }

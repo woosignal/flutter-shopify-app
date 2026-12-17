@@ -1,4 +1,4 @@
-//  Label StoreMax
+//  ShopMax
 //
 //  Created by Anthony Gordon.
 //  2025, WooSignal Ltd. All rights reserved.
@@ -15,7 +15,7 @@ import '/resources/pages/notifications_page.dart';
 import 'package:nylo_framework/nylo_framework.dart';
 
 class NotificationIcon extends StatefulWidget {
-  NotificationIcon({super.key});
+  const NotificationIcon({super.key});
 
   static String state = "notification_icon";
 
@@ -37,10 +37,13 @@ class _NotificationIconState extends NyState<NotificationIcon> {
       };
 
   @override
-  stateUpdated(dynamic data) async {
-    totalNotifications =
-        (await NyNotification.allNotificationsNotRead()).length;
-  }
+  Map<String, Function> get stateActions => {
+        "refresh": () async {
+          totalNotifications =
+              (await NyNotification.allNotificationsNotRead()).length;
+          setState(() {});
+        },
+      };
 
   @override
   Widget view(BuildContext context) {
@@ -59,8 +62,8 @@ class _NotificationIconState extends NyState<NotificationIcon> {
     return InkWell(
       onTap: () => routeTo(NotificationsPage.path),
       child: Badge.count(
-        child: Icon(Icons.notifications),
         count: totalNotifications,
+        child: Icon(Icons.notifications),
       ),
     );
   }

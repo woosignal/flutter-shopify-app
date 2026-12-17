@@ -13,20 +13,30 @@ import '/resources/widgets/cached_image_widget.dart';
 import '/app/models/cart_line_item.dart';
 import 'package:nylo_framework/nylo_framework.dart';
 import '/bootstrap/helpers.dart';
+import '/resources/pages/cart_page.dart';
 
 class CartItemContainer extends StatelessWidget {
   const CartItemContainer({
     super.key,
     required this.cartLineItem,
-    required this.actionIncrementQuantity,
-    required this.actionDecrementQuantity,
-    required this.actionRemoveItem,
+    required this.index,
   });
 
   final CartLineItem cartLineItem;
-  final void Function() actionIncrementQuantity;
-  final void Function() actionDecrementQuantity;
-  final void Function() actionRemoveItem;
+  final int index;
+
+  /// The [CartPage] owns the cart list, so the +/-/remove taps are sent to it
+  /// as state actions rather than as callbacks that only exist to rebuild it.
+  void _incrementQuantity() =>
+      stateAction("increment_quantity", state: CartPage.path,
+          data: cartLineItem);
+
+  void _decrementQuantity() =>
+      stateAction("decrement_quantity", state: CartPage.path,
+          data: cartLineItem);
+
+  void _removeItem() =>
+      stateAction("remove_item", state: CartPage.path, data: index);
 
   @override
   Widget build(BuildContext context) => Container(
@@ -47,6 +57,7 @@ class CartItemContainer extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: <Widget>[
                 Flexible(
+                  flex: 2,
                   child: CachedImageWidget(
                     image: (cartLineItem.imageSrc?.isEmpty ?? true
                         ? getEnv("PRODUCT_PLACEHOLDER_IMAGE")
@@ -55,10 +66,11 @@ class CartItemContainer extends StatelessWidget {
                     height: 100,
                     fit: BoxFit.contain,
                   ),
-                  flex: 2,
                 ),
                 Flexible(
+                  flex: 5,
                   child: Padding(
+                    padding: EdgeInsets.only(left: 8),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -103,9 +115,7 @@ class CartItemContainer extends StatelessWidget {
                         ),
                       ],
                     ),
-                    padding: EdgeInsets.only(left: 8),
                   ),
-                  flex: 5,
                 )
               ],
             ),
@@ -119,14 +129,14 @@ class CartItemContainer extends StatelessWidget {
                   children: <Widget>[
                     IconButton(
                       icon: Icon(Icons.remove_circle_outline),
-                      onPressed: actionDecrementQuantity,
+                      onPressed: _decrementQuantity,
                       highlightColor: Colors.transparent,
                     ),
                     Text((cartLineItem.quantity ?? 1).toString(),
                         style: Theme.of(context).textTheme.titleLarge),
                     IconButton(
                       icon: Icon(Icons.add_circle_outline),
-                      onPressed: actionIncrementQuantity,
+                      onPressed: _incrementQuantity,
                       highlightColor: Colors.transparent,
                     ),
                   ],
@@ -135,7 +145,7 @@ class CartItemContainer extends StatelessWidget {
                   alignment: Alignment.centerRight,
                   icon: Icon(Icons.delete_outline,
                       color: Colors.deepOrangeAccent, size: 20),
-                  onPressed: actionRemoveItem,
+                  onPressed: _removeItem,
                   highlightColor: Colors.transparent,
                 ),
               ],

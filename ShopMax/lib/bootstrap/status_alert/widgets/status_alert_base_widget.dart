@@ -1,4 +1,4 @@
-//  Label StoreMax
+//  ShopMax
 //
 //  Created by Anthony Gordon.
 //  2025, WooSignal Ltd. All rights reserved.
@@ -32,7 +32,7 @@ class StatusAlertBaseWidget extends StatefulWidget {
   final double? maxWidth;
 
   const StatusAlertBaseWidget(
-      {Key? key,
+      {super.key,
       required this.margin,
       required this.padding,
       required this.alignment,
@@ -46,11 +46,10 @@ class StatusAlertBaseWidget extends StatefulWidget {
       this.titleOptions,
       this.configuration,
       this.subtitleOptions,
-      this.maxWidth})
-      : super(key: key);
+      this.maxWidth});
 
   @override
-  __TDBaseWidgetState createState() => __TDBaseWidgetState();
+  State<StatusAlertBaseWidget> createState() => __TDBaseWidgetState();
 }
 
 class __TDBaseWidgetState extends State<StatusAlertBaseWidget>
@@ -203,7 +202,7 @@ class __TDBaseWidgetState extends State<StatusAlertBaseWidget>
         sigmaX: 2.0,
         sigmaY: 2.0,
       ),
-      child: Container(
+      child: SizedBox(
         width: screenWidth * 0.72,
         child: AspectRatio(
           aspectRatio: 1.0,

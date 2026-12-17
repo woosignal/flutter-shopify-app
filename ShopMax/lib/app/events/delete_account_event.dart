@@ -1,7 +1,6 @@
 import '/bootstrap/app_helper.dart';
 import '/bootstrap/helpers.dart';
 import 'package:nylo_framework/nylo_framework.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:woosignal_shopify_api/models/response/auth/auth_customer_info.dart';
 
 class DeleteAccountEvent implements NyEvent {
@@ -51,6 +50,9 @@ ${authCustomerInfo.firstName}
           'body': body
         });
 
-    return await launchUrl(deleteAccount);
+    // openUrl returns false (and logs) instead of throwing when no mail app
+    // can handle the mailto: link.
+    return await openUrl(deleteAccount.toString(),
+        mode: UrlLaunchModeType.platformDefault);
   }
 }

@@ -11,7 +11,7 @@ import 'package:nylo_framework/nylo_framework.dart';
 | Docs here: https://woosignal.com/docs/app/shopmax
 |-------------------------------------------------------------------------- */
 
-const appPaymentGateways = [];
+const List<String> appPaymentGateways = [];
 // Available: "Stripe", "PayPal", "RazorPay"
 // e.g. appPaymentGateways = ["Stripe"]; will only use Stripe.
 
@@ -46,7 +46,7 @@ List<PaymentType> paymentTypeList = [
   //   id: 6,
   //   name: "MyNewPaymentMethod",
   //   description: "Debit or Credit Card",
-  //   assetImage: "add icon image to public/assets/images/myimage.png",
+  //   assetImage: "add icon image to assets/images/myimage.png",
   //   pay: "myCustomPaymentFunction",
   // ),
 ];

@@ -17,6 +17,7 @@ import '/resources/widgets/safearea_widget.dart';
 import '/resources/widgets/woosignal_ui.dart';
 import 'package:nylo_framework/nylo_framework.dart';
 import 'package:woosignal_shopify_api/models/response/auth/auth_customer_info.dart';
+import '/bootstrap/extensions.dart';
 
 class AccountLandingPage extends NyStatefulWidget {
   static RouteView path = ("/account-landing", (_) => AccountLandingPage());
@@ -34,12 +35,23 @@ class _AccountLandingPageState extends NyPage<AccountLandingPage>
   AuthCustomerInfo? _customerInfo;
 
   @override
+  bool get stateManaged => true;
+
+  @override
+  Map<String, Function> get stateActions => {
+        "refresh": () async {
+          await _fetchCustomer();
+          setState(() {});
+        },
+      };
+
+  @override
   get init => () async {
         await _fetchCustomer();
         _tabController = TabController(vsync: this, length: 2);
       };
 
-  _fetchCustomer() async {
+  Future<void> _fetchCustomer() async {
     _customerInfo = await appWooSignalShopify((api) => api.authCustomer());
   }
 
@@ -49,11 +61,11 @@ class _AccountLandingPageState extends NyPage<AccountLandingPage>
       appBar: AppBar(
         leading: showLeadingBackButton
             ? Container(
+                margin: EdgeInsets.only(left: 0),
                 child: IconButton(
                   icon: Icon(Icons.arrow_back_ios),
                   onPressed: () => Navigator.pop(context),
                 ),
-                margin: EdgeInsets.only(left: 0),
               )
             : Container(),
         title: Text(trans("Account")),
@@ -66,6 +78,13 @@ class _AccountLandingPageState extends NyPage<AccountLandingPage>
             Container(
               margin: EdgeInsets.only(top: 10, bottom: 10),
               padding: EdgeInsets.symmetric(horizontal: 16),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(8),
+                boxShadow: (Theme.of(context).brightness == Brightness.light)
+                    ? wsBoxShadow()
+                    : null,
+                color: context.color.container.background,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 mainAxisAlignment: MainAxisAlignment.start,
@@ -76,18 +95,22 @@ class _AccountLandingPageState extends NyPage<AccountLandingPage>
                     children: <Widget>[
                       Container(
                         margin: EdgeInsets.only(top: 10),
+                        height: 90,
+                        width: 90,
                         child: Icon(
                           Icons.account_circle_rounded,
                           size: 65,
                         ),
-                        height: 90,
-                        width: 90,
                       ),
                       Expanded(
                         child: Padding(
+                          padding: EdgeInsets.only(left: 16),
                           child: Text(
+                            // `||` here was always true, so a customer whose
+                            // name Shopify did not return - or whose details
+                            // failed to load - saw the literal "null null".
                             [_customerInfo?.firstName, _customerInfo?.lastName]
-                                .where((t) => (t != null || t != ""))
+                                .where((t) => (t != null && t != ""))
                                 .toList()
                                 .join(" "),
                             style: TextStyle(
@@ -95,12 +118,12 @@ class _AccountLandingPageState extends NyPage<AccountLandingPage>
                               fontWeight: FontWeight.w600,
                             ),
                           ),
-                          padding: EdgeInsets.only(left: 16),
                         ),
                       ),
                     ],
                   ),
                   Padding(
+                    padding: EdgeInsets.symmetric(vertical: 8),
                     child: TabBar(
                       tabs: [
                         Tab(text: trans("Orders")),
@@ -118,25 +141,17 @@ class _AccountLandingPageState extends NyPage<AccountLandingPage>
                       ),
                       onTap: _tabsTapped,
                     ),
-                    padding: EdgeInsets.symmetric(vertical: 8),
                   ),
                 ],
-              ),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(8),
-                boxShadow: (Theme.of(context).brightness == Brightness.light)
-                    ? wsBoxShadow()
-                    : null,
-                color: ThemeColor.get(context).backgroundContainer,
               ),
             ),
             Expanded(
               child: IndexedStack(
+                index: _currentTabIndex,
                 children: [
                   AccountDetailOrders(),
                   AccountDetailSettings(),
                 ],
-                index: _currentTabIndex,
               ),
             ),
           ],
@@ -151,7 +166,7 @@ class _AccountLandingPageState extends NyPage<AccountLandingPage>
     super.dispose();
   }
 
-  _tabsTapped(int i) {
+  void _tabsTapped(int i) {
     setState(() {
       _currentTabIndex = i;
     });

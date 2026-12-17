@@ -108,9 +108,11 @@ class _AnimatedLoaderState extends State<AnimatedLoader>
           final double offset = widget.size * 0.35;
           return Transform(
             transform: Matrix4.identity()
-              ..translate(
+              ..translateByDouble(
                 offset * cos(angle),
                 offset * sin(angle),
+                0,
+                1,
               ),
             child: _buildDot(index),
           );

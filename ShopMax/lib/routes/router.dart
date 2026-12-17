@@ -19,17 +19,21 @@ import '/resources/pages/customer_countries_page.dart';
 import '/resources/pages/home_page.dart';
 import '/resources/pages/home_search_page.dart';
 import '/resources/pages/no_connection_page.dart';
+import '/resources/pages/not_found_page.dart';
 import '/resources/pages/product_detail_page.dart';
 import '/resources/pages/product_image_viewer_page.dart';
 import '/resources/pages/wishlist_page.dart';
 import '/routes/guards/auth_profile_route_guard.dart';
+import '/routes/guards/store_connected_route_guard.dart';
 import 'package:nylo_framework/nylo_framework.dart';
 
 /* App Router
 |-------------------------------------------------------------------------- */
 
-appRouter() => nyRoutes((router) {
-      router.add(HomePage.path).initialRoute();
+NyRouter appRouter() => nyRoutes((router) {
+      router
+          .add(HomePage.path, routeGuards: [StoreConnectedRouteGuard()])
+          .initialRoute();
 
       router.add(CartPage.path);
 
@@ -42,7 +46,7 @@ appRouter() => nyRoutes((router) {
       router.add(ProductImageViewerPage.path,
           transitionType: TransitionType.fade());
 
-      router.add(WishListPage.path);
+      router.add(WishlistPage.path);
 
       router.add(AccountOrderDetailPage.path);
 
@@ -85,4 +89,10 @@ appRouter() => nyRoutes((router) {
       router.add(ForgotPasswordPage.path);
 
       router.add(NotificationsPage.path);
+
+      // `unknownRoute: true` is what actually installs the fallback: the
+      // fluent `.unknownRoute()` only flips a flag on the registered route,
+      // while the fallback is looked up in a separate map that only this
+      // argument writes to.
+      router.add(NotFoundPage.path, unknownRoute: true);
     });

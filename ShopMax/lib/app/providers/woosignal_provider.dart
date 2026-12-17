@@ -1,5 +1,5 @@
 import 'package:nylo_framework/nylo_framework.dart';
-import '../../config/localization.dart';
+import '/config/localization.dart';
 import '/bootstrap/helpers.dart';
 import '/bootstrap/app_helper.dart';
 import 'package:woosignal_shopify_api/woosignal_shopify_api.dart' as shopify;
@@ -8,9 +8,9 @@ import 'package:woosignal_shopify_api/models/response/woosignal_app.dart'
 
 class WoosignalProvider implements NyProvider {
   @override
-  boot(Nylo nylo) async {
+  setup(Nylo nylo) async {
     await shopify.WooSignalShopify.instance.init(
-      appKey: getEnv('APP_KEY'),
+      appKey: getEnv('WOOSIGNAL_APP_KEY'),
       debugMode: getEnv('APP_DEBUG'),
       encryptKey: getEnv('ENCRYPT_KEY'),
       encryptSecret: getEnv('ENCRYPT_SECRET'),
@@ -50,21 +50,26 @@ class WoosignalProvider implements NyProvider {
           wooSignalApp.locale != null) {
         locale = Locale(wooSignalApp.locale!);
       } else {
-        locale = Locale(getEnv('DEFAULT_LOCALE', defaultValue: 'en'));
+        locale = Locale(LocalizationConfig.languageCode ?? "en");
       }
     }
 
+    // The base localization is configured in AppProvider via
+    // nylo.configure(localization: ...). This is the follow-up init that lets
+    // the WooSignal store config override the locale when DEFAULT_LOCALE is
+    // unset in .env.
     await NyLocalization.instance.init(
-      localeType: localeType,
-      languageCode: (locale?.languageCode ?? languageCode) ?? "en",
-      assetsDirectory: assetsDirectory,
+      localeType: LocalizationConfig.localeType,
+      languageCode:
+          (locale?.languageCode ?? LocalizationConfig.languageCode) ?? "en",
+      assetsDirectory: LocalizationConfig.assetsDirectory,
     );
 
     return nylo;
   }
 
   @override
-  afterBoot(Nylo nylo) async {
+  boot(Nylo nylo) async {
     // Called after Nylo has finished booting
     // ...
   }

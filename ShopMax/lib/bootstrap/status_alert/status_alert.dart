@@ -1,4 +1,4 @@
-//  Label StoreMax
+//  ShopMax
 //
 //  Created by Anthony Gordon.
 //  2025, WooSignal Ltd. All rights reserved.
@@ -74,5 +74,5 @@ class StatusAlert {
 
   static void hide() => StatusAlertManager.dismiss();
 
-  static get isVisible => StatusAlertManager.isVisible;
+  static bool get isVisible => StatusAlertManager.isVisible;
 }

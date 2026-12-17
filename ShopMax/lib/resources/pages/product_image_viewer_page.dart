@@ -30,7 +30,6 @@ class _ProductImageViewerPageState extends NyPage<ProductImageViewerPage> {
         Map<String, dynamic> imageData = widget.controller.data();
         _initialIndex = imageData['index'];
         _arrImageSrc = imageData['images'];
-        super.initState();
       };
 
   @override
@@ -53,11 +52,9 @@ class _ProductImageViewerPageState extends NyPage<ProductImageViewerPage> {
                 scale: 0.95,
               ),
             ),
-            Container(
-              child: IconButton(
-                icon: Icon(Icons.close),
-                onPressed: () => Navigator.pop(context),
-              ),
+            IconButton(
+              icon: Icon(Icons.close),
+              onPressed: () => Navigator.pop(context),
             )
           ],
         ),

@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
-import 'dart:convert';
 import 'package:collection/collection.dart' show IterableExtension;
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:woosignal_shopify_api/money_formatter/money_formatter.dart';
 import '/bootstrap/status_alert/models/status_alert_media_configuration.dart';
 import '/bootstrap/status_alert/status_alert.dart';
@@ -10,33 +8,23 @@ import '/app/models/cart.dart';
 import '/app/models/notification_item.dart';
 import '/app/models/billing_details.dart';
 import '/app/models/checkout_session.dart' as shopify;
-import '/app/models/default_shipping.dart';
 import '/app/models/payment_type.dart';
 import '/bootstrap/app_helper.dart';
 import '/bootstrap/enums/symbol_position_enums.dart';
 import '/bootstrap/extensions.dart';
 import '/config/currency.dart';
 import '/config/payment_gateways.dart';
-import '/config/keys.dart';
+import '/config/storage_keys.dart';
+import 'package:html/dom.dart' show Document;
 import 'package:html/parser.dart';
 import 'package:nylo_framework/nylo_framework.dart';
 import 'package:woosignal_shopify_api/models/response/auth/auth_customer_info.dart';
 import 'package:woosignal_shopify_api/woosignal_shopify_api.dart';
-import '/resources/themes/styles/color_styles.dart';
-import 'package:flutter/services.dart' show rootBundle;
 
 /* Helpers
 |--------------------------------------------------------------------------
 | Add your helper methods here
 |-------------------------------------------------------------------------- */
-
-/// helper to find correct color from the [context].
-class ThemeColor {
-  static ColorStyles get(BuildContext context, {String? themeId}) =>
-      nyColorStyle<ColorStyles>(context, themeId: themeId);
-
-  static Color fromHex(String hexColor) => nyHexColor(hexColor);
-}
 
 Future appWooSignalShopify(Function(WooSignalShopify api) api) async {
   return await api(WooSignalShopify.instance);
@@ -49,7 +37,7 @@ extension WooSignalDateTime on DateTime? {
 }
 
 bool isProductNew(DateTime? createdAt) {
-  if (createdAt == null) false;
+  if (createdAt == null) return false;
   try {
     return createdAt.isBetween(
             DateTime.now().subtract(Duration(days: 2)), DateTime.now()) ??
@@ -79,7 +67,7 @@ Future<List<PaymentType?>> getShopifyPaymentTypes() async {
         .firstWhereOrNull((element) => element.name == "CashOnDelivery"));
   }
 
-  for (var appPaymentGateway in appPaymentGateways) {
+  for (String appPaymentGateway in appPaymentGateways) {
     paymentTypes.add(paymentTypeList.firstWhereOrNull(
         (paymentTypeList) => paymentTypeList.name == appPaymentGateway));
   }
@@ -101,7 +89,7 @@ PaymentType addPayment(
       pay: pay,
     );
 
-showStatusAlert(context,
+void showStatusAlert(BuildContext context,
     {required String title,
     required String subtitle,
     IconData? icon,
@@ -116,7 +104,13 @@ showStatusAlert(context,
 }
 
 String parseHtmlString(String? htmlString) {
-  var document = parse(htmlString);
+  // parse() throws "Must be a String or List<int>" on null, and a Shopify
+  // product with no body_html is common, so the description sheet asked for
+  // exactly that.
+  if (htmlString == null) {
+    return "";
+  }
+  Document document = parse(htmlString);
   return parse(document.body!.text).documentElement!.text;
 }
 
@@ -159,11 +153,15 @@ String workoutSaleDiscount(
       .toStringAsFixed(0);
 }
 
-openBrowserTab({required String url}) async {
-  try {
-    await InAppBrowser.openWithSystemBrowser(url: WebUri(url));
-  } catch (e) {
-    printError('Error opening InAppWebView: $e');
+/// Open [url] in the device's default browser app.
+/// Delegates to Nylo's openUrl so the app has one URL mechanism;
+/// [UrlLaunchModeType.externalApplication] is what
+/// InAppBrowser.openWithSystemBrowser did before.
+Future<void> openBrowserTab({required String url}) async {
+  bool opened =
+      await openUrl(url, mode: UrlLaunchModeType.externalApplication);
+  if (!opened) {
+    printError('Error opening url: $url');
   }
 }
 
@@ -174,7 +172,7 @@ bool isNumeric(String? str) {
   return double.tryParse(str) != null;
 }
 
-checkoutShopify(
+Future<dynamic> checkoutShopify(
     Function(String total, BillingDetails? billingDetails, Cart cart)
         completeCheckout) async {
   String cartTotal =
@@ -185,83 +183,19 @@ checkoutShopify(
   return await completeCheckout(cartTotal, billingDetails, cart);
 }
 
-navigatorPush(BuildContext context,
-    {required String routeName,
-    Object? arguments,
-    bool forgetAll = false,
-    int? forgetLast}) {
-  if (forgetAll) {
-    Navigator.of(context).pushNamedAndRemoveUntil(
-        routeName, (Route<dynamic> route) => false,
-        arguments: arguments);
-  }
-  if (forgetLast != null) {
-    int count = 0;
-    Navigator.of(context).popUntil((route) {
-      return count++ == forgetLast;
-    });
-  }
-  Navigator.of(context).pushNamed(routeName, arguments: arguments);
-}
-
 double parseWcPrice(String? price) => (double.tryParse(price ?? "0") ?? 0);
-
-class UserAuth {
-  UserAuth._privateConstructor();
-  static final UserAuth instance = UserAuth._privateConstructor();
-
-  String redirect = "/home";
-}
-
-Future<List<DefaultShipping>> getDefaultShipping() async {
-  String data =
-      await rootBundle.loadString('public/json/default_shipping.json');
-  dynamic dataJson = json.decode(data);
-  List<DefaultShipping> shipping = [];
-
-  dataJson.forEach((key, value) {
-    DefaultShipping defaultShipping =
-        DefaultShipping(code: key, country: value['country'], states: []);
-    if (value['states'] != null) {
-      value['states'].forEach((key1, value2) {
-        defaultShipping.states
-            .add(DefaultShippingState(code: key1, name: value2));
-      });
-    }
-    shipping.add(defaultShipping);
-  });
-  return shipping;
-}
-
-Future<DefaultShipping?> findCountryMetaForShipping(String countryCode) async {
-  List<DefaultShipping> defaultShipping = await getDefaultShipping();
-  List<DefaultShipping> shippingByCountryCode =
-      defaultShipping.where((element) => element.code == countryCode).toList();
-  if (shippingByCountryCode.isNotEmpty) {
-    return shippingByCountryCode.first;
-  }
-  return null;
-}
-
-DefaultShippingState? findDefaultShippingStateByCode(
-    DefaultShipping defaultShipping, String code) {
-  List<DefaultShippingState> defaultShippingStates =
-      defaultShipping.states.where((state) => state.code == code).toList();
-  if (defaultShippingStates.isEmpty) {
-    return null;
-  }
-  DefaultShippingState defaultShippingState = defaultShippingStates.first;
-  return DefaultShippingState(
-      code: defaultShippingState.code, name: defaultShippingState.name);
-}
 
 String truncateString(String data, int length) {
   return (data.length >= length) ? '${data.substring(0, length)}...' : data;
 }
 
 Future<List<String>> getWishlistProducts() async {
-  List<String> currentProductsJSON =
-      await (NyStorage.readCollection(Keys.wishlistProducts));
+  // <String> is explicit on purpose: readCollection() only skips the model
+  // decoder for a primitive T, and left to inference here T lands on Object?,
+  // which asserts "modelDecoders must contain a decoder for Type: Object?" as
+  // soon as the wishlist has anything in it.
+  List<String> currentProductsJSON = await (NyStorage.readCollection<String>(
+      StorageKeysConfig.wishlistProducts));
 
   return currentProductsJSON;
 }
@@ -271,14 +205,17 @@ Future<bool> hasAddedWishlistProduct(int? productId) async {
   return favouriteProducts.contains(productId.toString());
 }
 
-saveWishlistProduct({required String productId}) async {
-  await NyStorage.addToCollection(Keys.wishlistProducts,
+Future<void> saveWishlistProduct({required String productId}) async {
+  await NyStorage.addToCollection(StorageKeysConfig.wishlistProducts,
       item: productId, allowDuplicates: false);
 }
 
-removeWishlistProduct({required String productId}) async {
-  await NyStorage.deleteFromCollectionWhere((value) => value == productId,
-      key: Keys.wishlistProducts);
+Future<void> removeWishlistProduct({required String productId}) async {
+  // Same reason as getWishlistProducts(): the where callback gives inference
+  // nothing to go on, so T has to be named or the read inside asserts.
+  await NyStorage.deleteFromCollectionWhere<String>(
+      (value) => value == productId,
+      key: StorageKeysConfig.wishlistProducts);
 }
 
 Future<BillingDetails> billingDetailsFromShopifyCustomerInfoResponse(
@@ -315,7 +252,7 @@ bool shouldEncrypt() {
   if (encryptKey == null || encryptKey == "") {
     return false;
   }
-  String? encryptSecret = getEnv('ENCRYPT_KEY', defaultValue: "");
+  String? encryptSecret = getEnv('ENCRYPT_SECRET', defaultValue: "");
   if (encryptSecret == null || encryptSecret == "") {
     return false;
   }
@@ -327,12 +264,10 @@ Map<String, dynamic>? getThemeColorForTemplate() {
 }
 
 class NyNotification {
-  static final String _storageKey = "app_notifications";
-
-  static String storageKey() => _storageKey;
+  static String storageKey() => StorageKeysConfig.appNotifications;
 
   /// Add a notification
-  static addNotification(String title, String message,
+  static Future<void> addNotification(String title, String message,
       {String? id, Map<String, dynamic>? meta}) async {
     NotificationItem notificationItem = NotificationItem.fromJson({
       "id": id,
@@ -349,7 +284,7 @@ class NyNotification {
   /// Get all notifications
   static Future<List<NotificationItem>> allNotifications() async {
     List<NotificationItem> notifications =
-        await NyStorage.readCollection("app_notifications");
+        await NyStorage.readCollection(storageKey());
     String? userId = await WooSignalShopify.authUserId();
     notifications.removeWhere((notification) {
       if (notification.meta != null &&
@@ -373,7 +308,7 @@ class NyNotification {
   }
 
   /// Mark notification as read by index
-  static markReadByIndex(int index) async {
+  static Future<void> markReadByIndex(int index) async {
     await NyStorage.updateCollectionByIndex(index, (item) {
       item as NotificationItem;
       item.hasRead = true;
@@ -382,7 +317,7 @@ class NyNotification {
   }
 
   /// Mark all notifications as read
-  static markReadAll() async {
+  static Future<void> markReadAll() async {
     List<NotificationItem> notifications = await allNotifications();
     for (var i = 0; i < notifications.length; i++) {
       await markReadByIndex(i);
@@ -390,16 +325,20 @@ class NyNotification {
   }
 
   /// Clear all notifications
-  static clearAllNotifications() async {
-    await NyStorage.deleteCollection(storageKey());
+  static Future<void> clearAllNotifications() async {
+    await NyStorage.delete(storageKey());
   }
 
   /// Render notifications
+  ///
+  /// Pass [notifications] from a State field that holds [allNotifications].
+  /// Calling it while building re-reads the stored notifications, and restarts
+  /// the loader, on every rebuild.
   static Widget renderNotifications(
-      Widget Function(List<NotificationItem> notificationItems) child,
-      {Widget? loading}) {
-    return NyFutureBuilder(
-        future: allNotifications(),
+      Future<List<NotificationItem>> notifications,
+      Widget Function(List<NotificationItem> notificationItems) child) {
+    return FutureWidget(
+        future: notifications,
         child: (context, data) {
           if (data == null) {
             return SizedBox.shrink();
@@ -410,18 +349,19 @@ class NyNotification {
   }
 
   /// Render list of notifications
+  ///
+  /// See [renderNotifications] for where [notifications] should come from.
   static Widget renderListNotifications(
-      Widget Function(NotificationItem notificationItems) child,
-      {Widget? loading}) {
-    return NyFutureBuilder(
-        future: allNotifications(),
+      Future<List<NotificationItem>> notifications,
+      Widget Function(NotificationItem notificationItems) child) {
+    return FutureWidget(
+        future: notifications,
         child: (context, data) {
           if (data == null) {
             return SizedBox.shrink();
           }
-          return NyListView(child: (context, item) {
-            item as NotificationItem;
-            return child(item);
+          return CollectionView(builder: (context, item) {
+            return child(item.data as NotificationItem);
           }, data: () async {
             return data.reversed.toList();
           });
@@ -430,19 +370,20 @@ class NyNotification {
   }
 
   /// Render list of notifications
+  ///
+  /// See [renderNotifications] for where [notifications] should come from.
   static Widget renderListNotificationsWithSeparator(
-      Widget Function(NotificationItem notificationItems) child,
-      {Widget? loading}) {
-    return NyFutureBuilder(
-        future: allNotifications(),
+      Future<List<NotificationItem>> notifications,
+      Widget Function(NotificationItem notificationItems) child) {
+    return FutureWidget(
+        future: notifications,
         child: (context, data) {
           if (data == null) {
             return SizedBox.shrink();
           }
-          return NyListView.separated(
-            child: (context, item) {
-              item as NotificationItem;
-              return child(item);
+          return CollectionView.separated(
+            builder: (context, item) {
+              return child(item.data as NotificationItem);
             },
             data: () async {
               return data.reversed.toList();

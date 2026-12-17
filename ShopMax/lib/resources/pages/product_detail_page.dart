@@ -36,6 +36,14 @@ class _ProductDetailPageState extends NyPage<ProductDetailPage> {
       AppHelper.instance.shopifyAppConfig;
 
   @override
+  bool get stateManaged => true;
+
+  @override
+  Map<String, Function> get stateActions => {
+        "refresh": () => setState(() {}),
+      };
+
+  @override
   get init => () async {
         String? productId = widget.controller.data();
         if (productId != null) {
@@ -48,6 +56,8 @@ class _ProductDetailPageState extends NyPage<ProductDetailPage> {
           return;
         }
         widget.controller.product = _product;
+        widget.controller.isInWishlist =
+            await hasAddedWishlistProduct(_product?.id);
       };
 
   @override
@@ -56,23 +66,17 @@ class _ProductDetailPageState extends NyPage<ProductDetailPage> {
       appBar: AppBar(
         actions: [
           if (_wooSignalApp!.wishlistEnabled!)
-            NyFutureBuilder(
-                future: hasAddedWishlistProduct(_product?.id),
-                child: (context, dynamic isInFavourites) {
-                  return isInFavourites
-                      ? IconButton(
-                          onPressed: () => widget.controller.toggleWishList(
-                              onSuccess: () => setState(() {}),
-                              wishlistAction: WishlistAction.remove),
-                          icon: Icon(Icons.favorite, color: Colors.red))
-                      : IconButton(
-                          onPressed: () => widget.controller.toggleWishList(
-                              onSuccess: () => setState(() {}),
-                              wishlistAction: WishlistAction.add),
-                          icon: Icon(
-                            Icons.favorite_border,
-                          ));
-                }),
+            widget.controller.isInWishlist
+                ? IconButton(
+                    onPressed: () => widget.controller.toggleWishList(
+                        wishlistAction: WishlistAction.remove),
+                    icon: Icon(Icons.favorite, color: Colors.red))
+                : IconButton(
+                    onPressed: () => widget.controller.toggleWishList(
+                        wishlistAction: WishlistAction.add),
+                    icon: Icon(
+                      Icons.favorite_border,
+                    )),
           CartIconWidget(),
         ],
         title: StoreLogo(

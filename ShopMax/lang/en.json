@@ -1,4 +1,38 @@
 {
+  "nylo": {
+    "form_picker": {
+      "clear": "Clear",
+      "select": "Select"
+    },
+    "journey": {
+      "of": "of",
+      "step": "Step",
+      "back": "Back",
+      "next": "Next",
+      "finish": "Finish"
+    },
+    "language_switcher": {
+      "title": "Select your language"
+    },
+    "collection_view": {
+      "no_results": "No results found",
+      "pull_up": "Pull up load",
+      "failed": "Failed to load more results",
+      "release": "Release to load more"
+    },
+    "confirm_action": {
+      "cancel": "Cancel",
+      "confirm": "Yes"
+    },
+    "page_not_found": {
+      "title": "Page Not Found",
+      "message": "Sorry, the page you have requested is not available.",
+      "go_back": "Go back"
+    },
+    "offline_banner": {
+      "message": "No internet connection"
+    }
+  },
   "Categories": "Categories",
   "Shop": "Shop",
   "Newest": "Newest",
@@ -178,8 +212,11 @@
   "Retry later": "Retry later",
   "Light Mode": "Light Mode",
   "Dark Mode": "Dark Mode",
+  "Your device is in Dark Mode, turn off Dark Mode from your device settings to change the theme": "Your device is in Dark Mode, turn off Dark Mode from your device settings to change the theme",
+  "Close": "Close",
   "PayPal Checkout": "PayPal Checkout",
   "Processing Payment": "Processing Payment",
+  "Continue your payment in your wallet app": "Continue your payment in your wallet app",
   "Please wait, your order is being processed and you will be redirected to the PayPal website.": "Please wait, your order is being processed and you will be redirected to the PayPal website.",
   "If you are not automatically redirected to PayPal within 5 seconds": "If you are not automatically redirected to PayPal within 5 seconds",
   "Payment Cancelled": "Payment Cancelled",

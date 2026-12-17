@@ -11,7 +11,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
 import 'package:nylo_framework/nylo_framework.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:woosignal_shopify_api/models/product.dart' as ws_shopify;
 
 class ProductDetailDescriptionWidget extends StatelessWidget {
@@ -53,7 +52,7 @@ class ProductDetailDescriptionWidget extends StatelessWidget {
           padding: EdgeInsets.symmetric(vertical: 4, horizontal: 16),
           child: HtmlWidget(description, renderMode: RenderMode.column,
               onTapUrl: (String url) async {
-            await launchUrl(Uri.parse(url));
+            await openUrl(url, mode: UrlLaunchModeType.platformDefault);
             return true;
           }, textStyle: Theme.of(context).textTheme.bodyMedium),
         ),

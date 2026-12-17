@@ -1,4 +1,4 @@
-//  StoreMob
+//  ShopMax
 //
 //  Created by Anthony Gordon.
 //  2021, WooSignal Ltd. All rights reserved.

@@ -13,7 +13,9 @@ import '/app/forms/register_form.dart';
 import '/app/events/login_event.dart';
 import '/bootstrap/app_helper.dart';
 import '/bootstrap/helpers.dart';
-import '/resources/widgets/buttons.dart';
+import '/resources/pages/home_page.dart';
+import '/resources/pages/login_page.dart';
+import '/resources/widgets/buttons/buttons.dart';
 import '/resources/widgets/safearea_widget.dart';
 import 'package:nylo_framework/nylo_framework.dart';
 import 'package:woosignal_shopify_api/models/response/auth/auth_user.dart';
@@ -26,9 +28,17 @@ class RegisterPage extends NyStatefulWidget {
 }
 
 class _RegisterPageState extends NyPage<RegisterPage> {
-  RegisterForm form = RegisterForm();
-
   final WooSignalApp? _wooSignalApp = AppHelper.instance.shopifyAppConfig;
+
+  /// Where the customer lands after registering. Forwarded by [LoginPage],
+  /// which gets it from [AuthProfileRouteGuard].
+  String get redirectTo {
+    dynamic routeData = data();
+    if (routeData is Map && routeData["redirect"] is String) {
+      return routeData["redirect"];
+    }
+    return HomePage.path.name;
+  }
 
   @override
   Widget view(BuildContext context) {
@@ -43,19 +53,22 @@ class _RegisterPageState extends NyPage<RegisterPage> {
       ),
       resizeToAvoidBottomInset: false,
       body: SafeAreaWidget(
-        child: NyForm.list(
-          form: form,
-          children: [
+        child: RegisterForm(
+          footer: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
             Padding(
-              child: PrimaryButton(
-                title: trans("Sign up"),
-                isLoading: isLocked('register_user'),
-                action: _signUpTapped,
-              ),
               padding: EdgeInsets.only(top: 10),
+              child: Button.primary(
+                text: trans("Sign up"),
+                isLoading: isLocked('register_user'),
+                onPressed: _signUpTapped,
+              ),
             ),
             Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
               child: InkWell(
+                onTap: _viewTOSModal,
                 child: RichText(
                   text: TextSpan(
                     text:
@@ -77,53 +90,57 @@ class _RegisterPageState extends NyPage<RegisterPage> {
                   ),
                   textAlign: TextAlign.center,
                 ),
-                onTap: _viewTOSModal,
               ),
-              padding: EdgeInsets.symmetric(vertical: 16),
             ),
           ],
+          ),
         ),
       ),
     );
   }
 
-  _signUpTapped() async {
-    form.submit(onSuccess: (data) async {
-      String email = data['email'],
-          password = data['password'],
-          firstName = data['first_name'];
+  Future<void> _signUpTapped() async {
+    // The lock lives inside onSuccess: the form submit is fire-and-forget,
+    // so locking around it would release before the request is made.
+    RegisterForm.actions.submit(onSuccess: (data) async {
+      await lockRelease('register_user', perform: () async {
+        String email = data['email'],
+            password = data['password'],
+            firstName = data['first_name'];
 
-      if (email.isNotEmpty) {
-        email = email.trim();
-      }
+        if (email.isNotEmpty) {
+          email = email.trim();
+        }
 
-      AuthCustomer? authCustomer =
-          await appWooSignalShopify((api) => api.authCustomerRegister(
-                email: email,
-                password: password,
-                loginUser: true,
-              ));
+        AuthCustomer? authCustomer =
+            await appWooSignalShopify((api) => api.authCustomerRegister(
+                  email: email,
+                  password: password,
+                  loginUser: true,
+                ));
 
-      if (authCustomer == null) {
-        showToastOops(
-            description: "Please check your details and try again".tr());
-        return;
-      }
+        if (authCustomer == null) {
+          showToastOops(
+              description: "Please check your details and try again".tr());
+          return;
+        }
 
-      event<LoginEvent>(data: {'authCustomer': authCustomer});
+        event<LoginEvent>(data: {'authCustomer': authCustomer});
 
-      showToastNotification(context,
-          title: "${trans("Hello")} $firstName",
-          description: trans("you're now logged in"),
-          style: ToastNotificationStyleType.success,
-          icon: Icons.account_circle);
+        if (!mounted) return;
+        showToastNotification(context,
+            title: "${trans("Hello")} $firstName",
+            description: trans("you're now logged in"),
+            id: 'success');
 
-      navigatorPush(context,
-          routeName: UserAuth.instance.redirect, forgetLast: 2);
+        routeTo(redirectTo,
+            navigationType: NavigationType.pushAndRemoveUntil,
+            removeUntilPredicate: LoginPage.authPagesRemoved);
+      });
     });
   }
 
-  _viewTOSModal() async {
+  Future<void> _viewTOSModal() async {
     await showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -143,7 +160,7 @@ class _RegisterPageState extends NyPage<RegisterPage> {
             onPressed: () {
               Navigator.of(context).pop();
             },
-            child: Text('Close'),
+            child: Text("Close".tr()),
           ),
         ],
       ),

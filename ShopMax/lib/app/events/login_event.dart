@@ -5,11 +5,11 @@ import 'package:woosignal_shopify_api/woosignal_shopify_api.dart';
 class LoginEvent implements NyEvent {
   @override
   final listeners = {
-    DefaultListener: DefaultListener(),
+    _DefaultListener: _DefaultListener(),
   };
 }
 
-class DefaultListener extends NyListener {
+class _DefaultListener extends NyListener {
   @override
   handle(dynamic event) async {
     AuthCustomerInfo? authCustomerInfo =

@@ -21,9 +21,9 @@ import '/resources/widgets/cached_image_widget.dart';
 import '/resources/widgets/woosignal_ui.dart';
 import 'package:nylo_framework/theme/helper/ny_theme.dart';
 import 'package:nylo_framework/nylo_framework.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:woosignal_shopify_api/models/menu_link.dart';
 import 'package:woosignal_shopify_api/models/response/woosignal_app.dart';
+import '/bootstrap/extensions.dart';
 
 class HomeDrawerWidget extends StatefulWidget {
   const HomeDrawerWidget(
@@ -51,16 +51,19 @@ class _HomeDrawerWidgetState extends NyState<HomeDrawerWidget> {
   Widget view(BuildContext context) {
     bool isDark = (Theme.of(context).brightness == Brightness.dark);
     return Drawer(
-      child: Container(
-        color: ThemeColor.get(context).background,
+      // Material rather than Container: a ColoredBox between the Drawer's own
+      // Material and these ListTiles hides their ink splash, and Flutter
+      // asserts on it in debug. Same painted background either way.
+      child: Material(
+        color: context.color.general.background,
         child: ListView(
           padding: EdgeInsets.zero,
           children: <Widget>[
             DrawerHeader(
-              child: Center(child: StoreLogo()),
               decoration: BoxDecoration(
-                color: ThemeColor.get(context).background,
+                color: context.color.general.background,
               ),
+              child: Center(child: StoreLogo()),
             ),
             if (widget.collections.isNotEmpty)
               Column(
@@ -68,14 +71,14 @@ class _HomeDrawerWidgetState extends NyState<HomeDrawerWidget> {
                   mainAxisAlignment: MainAxisAlignment.start,
                   children: [
                     Padding(
+                      padding: EdgeInsets.only(left: 16, top: 8, bottom: 8),
                       child: Text(
-                        trans("Categories".tr()),
+                        trans("Categories"),
                         style: Theme.of(context).textTheme.titleSmall!.copyWith(
                               fontWeight: FontWeight.w600,
                             ),
                         textAlign: TextAlign.left,
                       ),
-                      padding: EdgeInsets.only(left: 16, top: 8, bottom: 8),
                     ),
                     ...widget.collections.map((collection) {
                       return ListTile(
@@ -100,12 +103,12 @@ class _HomeDrawerWidgetState extends NyState<HomeDrawerWidget> {
                 mainAxisAlignment: MainAxisAlignment.start,
                 children: [
                   Padding(
+                    padding: EdgeInsets.only(left: 16, top: 8, bottom: 8),
                     child: Text(
                       trans("Menu"),
                     ).titleSmall(
                         fontWeight: FontWeight.w600,
                         color: color(light: Colors.black, dark: Colors.white)),
-                    padding: EdgeInsets.only(left: 16, top: 8, bottom: 8),
                   ),
                   ListTile(
                     title: Text(
@@ -134,10 +137,10 @@ class _HomeDrawerWidgetState extends NyState<HomeDrawerWidget> {
             if (widget.wooSignalApp?.appTermsLink != null &&
                 widget.wooSignalApp?.appPrivacyLink != null)
               Padding(
+                padding: EdgeInsets.only(left: 16, top: 8, bottom: 8),
                 child: Text(
                   trans("About Us"),
                 ).titleSmall(fontWeight: FontWeight.w600, color: iconStyle),
-                padding: EdgeInsets.only(left: 16, top: 8, bottom: 8),
               ),
             if (widget.wooSignalApp?.appTermsLink != null &&
                 (widget.wooSignalApp?.appTermsLink?.isNotEmpty ?? false))
@@ -165,20 +168,18 @@ class _HomeDrawerWidgetState extends NyState<HomeDrawerWidget> {
                   .bodyMedium(fontSize: 16),
               leading: Icon(Icons.brightness_4_rounded, color: iconStyle),
               onTap: () {
-                setState(() {
-                  NyTheme.set(context,
-                      id: isDark
-                          ? "default_light_theme"
-                          : "default_dark_theme");
-                });
+                // NyTheme.set rebuilds the tree itself (NyThemeProvider listens
+                // on NyThemeManager.themeNotifier) - no setState needed.
+                NyTheme.set(context,
+                    id: isDark ? "default_light_theme" : "default_dark_theme");
               },
             ),
             if (_menuLinks.isNotEmpty)
               Padding(
+                padding: EdgeInsets.only(left: 16, top: 8, bottom: 8),
                 child: Text(
                   trans("Social"),
                 ).titleSmall(),
-                padding: EdgeInsets.only(left: 16, top: 8, bottom: 8),
               ),
             ..._menuLinks
                 .where((element) => element.label != "")
@@ -195,8 +196,8 @@ class _HomeDrawerWidgetState extends NyState<HomeDrawerWidget> {
                           width: 40,
                         ),
                       ),
-                      onTap: () async =>
-                          await launchUrl(Uri.parse(menuLink.linkUrl)),
+                      onTap: () async => await openUrl(menuLink.linkUrl,
+                          mode: UrlLaunchModeType.platformDefault),
                     )),
             ListTile(
               title: Text(
@@ -208,7 +209,7 @@ class _HomeDrawerWidgetState extends NyState<HomeDrawerWidget> {
               ),
               leading: Icon(Icons.language, color: iconStyle),
               onTap: () {
-                NyLanguageSwitcher.showBottomModal(context);
+                LanguageSwitcher.showBottomModal(context);
               },
             ),
             ListTile(
@@ -220,22 +221,23 @@ class _HomeDrawerWidgetState extends NyState<HomeDrawerWidget> {
     );
   }
 
-  _actionTerms() => openBrowserTab(url: widget.wooSignalApp!.appTermsLink!);
+  Future<void> _actionTerms() =>
+      openBrowserTab(url: widget.wooSignalApp!.appTermsLink!);
 
-  _actionPrivacy() => openBrowserTab(url: widget.wooSignalApp!.appPrivacyLink!);
+  Future<void> _actionPrivacy() =>
+      openBrowserTab(url: widget.wooSignalApp!.appPrivacyLink!);
 
-  _actionProfile() async {
+  Future<void> _actionProfile() async {
     Navigator.pop(context);
-    UserAuth.instance.redirect = AccountLandingPage.path.name;
     routeTo(AccountLandingPage.path);
   }
 
-  _actionWishlist() async {
+  Future<void> _actionWishlist() async {
     Navigator.pop(context);
-    routeTo(WishListPage.path);
+    routeTo(WishlistPage.path);
   }
 
-  _actionCart() {
+  void _actionCart() {
     Navigator.pop(context);
     routeTo(CartPage.path);
   }

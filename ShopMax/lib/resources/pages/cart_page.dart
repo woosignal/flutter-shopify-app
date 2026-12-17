@@ -16,7 +16,8 @@ import '/app/models/customer_address.dart';
 import '/app/models/cart_line_item.dart';
 import '/bootstrap/helpers.dart';
 import '/resources/pages/checkout_confirmation_page.dart';
-import '/resources/widgets/buttons.dart';
+import '/resources/widgets/buttons/buttons.dart';
+import '/resources/widgets/cart_quantity_widget.dart';
 import '/resources/pages/account_landing_page.dart';
 import '/resources/widgets/safearea_widget.dart';
 import '/resources/widgets/text_row_widget.dart';
@@ -32,13 +33,37 @@ class CartPage extends NyStatefulWidget {
 class _CartPageState extends NyPage<CartPage> {
   List<CartLineItem> _cartLines = [];
 
+  /// The cart total, re-read by [_cartChanged] when the cart changes. Created
+  /// in view() it was re-read on every rebuild, blanking the total while the
+  /// FutureWidget restarted - including as the checkout lock toggled.
+  late Future<String> _total = Cart.getInstance.getTotal(withFormat: true);
+
+  @override
+  bool get stateManaged => true;
+
+  @override
+  Map<String, Function> get stateActions => {
+        "increment_quantity": (cartLineItem) async =>
+            await _actionIncrementQuantity(cartLineItem: cartLineItem),
+        "decrement_quantity": (cartLineItem) async =>
+            await _actionDecrementQuantity(cartLineItem: cartLineItem),
+        "remove_item": (index) async => await _actionRemoveItem(index: index),
+        "reload_cart": () async {
+          await _cartCheck();
+          _cartChanged();
+          setState(() {});
+        },
+      };
+
   @override
   get init => () async {
         await _cartCheck();
+        // The stock check can drop or change lines.
+        _cartChanged();
         CheckoutSession.getInstance.coupon = null;
       };
 
-  _cartCheck() async {
+  Future<void> _cartCheck() async {
     List<CartLineItem> cart = await Cart.getInstance.getCart();
 
     if (cart.isEmpty) return;
@@ -48,30 +73,39 @@ class _CartPageState extends NyPage<CartPage> {
     List<dynamic> cartRes =
         await appWooSignalShopify((api) => api.cartCheck(cartJSON));
 
+    // Awaited so that anything reading the cart straight after this, like
+    // _cartChanged(), sees what the check saved rather than the old cart.
     if (cartRes.isEmpty) {
-      Cart.getInstance.saveCartToPref(cartLineItems: []);
+      await Cart.getInstance.saveCartToPref(cartLineItems: []);
       return;
     }
     _cartLines = cartRes.map((json) => CartLineItem.fromJson(json)).toList();
     if (_cartLines.isNotEmpty) {
-      Cart.getInstance.saveCartToPref(cartLineItems: _cartLines);
+      await Cart.getInstance.saveCartToPref(cartLineItems: _cartLines);
     }
   }
 
-  void _actionProceedToCheckout() async {
-    List<CartLineItem> cartLineItems = await Cart.getInstance.getCart();
+  /// Call after any change to the cart. Re-reads this page's total, and tells
+  /// the cart badges on the pages behind this one - they are not rebuilt when
+  /// the customer goes back to them, so without this they show the old count.
+  void _cartChanged() {
+    _total = Cart.getInstance.getTotal(withFormat: true);
+    stateAction("refresh", state: CartQuantity.state);
+  }
 
-    if (isLoading()) {
-      return;
-    }
+  void _actionProceedToCheckout() =>
+      lockRelease('checkout', perform: _proceedToCheckout);
+
+  Future<void> _proceedToCheckout() async {
+    List<CartLineItem> cartLineItems = await Cart.getInstance.getCart();
+    if (!mounted) return;
 
     if (cartLineItems.isEmpty) {
       showToastNotification(
         context,
         title: trans("Cart"),
         description: trans("You need items in your cart to checkout"),
-        style: ToastNotificationStyleType.warning,
-        icon: Icons.shopping_cart,
+        id: 'warning',
       );
       return;
     }
@@ -81,8 +115,7 @@ class _CartPageState extends NyPage<CartPage> {
         context,
         title: trans("Cart"),
         description: trans("There is an item out of stock"),
-        style: ToastNotificationStyleType.warning,
-        icon: Icons.shopping_cart,
+        id: 'warning',
       );
       return;
     }
@@ -90,6 +123,7 @@ class _CartPageState extends NyPage<CartPage> {
     CheckoutSession.getInstance.initSession();
     CustomerAddress? sfCustomerAddress =
         await CheckoutSession.getInstance.getBillingAddress();
+    if (!mounted) return;
 
     if (sfCustomerAddress != null) {
       CheckoutSession.getInstance.billingDetails!.billingAddress =
@@ -117,9 +151,11 @@ class _CartPageState extends NyPage<CartPage> {
                 TextButton(
                   onPressed: () {
                     Navigator.pop(context);
-                    UserAuth.instance.redirect =
-                        CheckoutConfirmationPage.path.name;
-                    routeTo(AccountLandingPage.path);
+                    // AuthProfileRouteGuard forwards this to the login page so
+                    // the customer continues to checkout once signed in.
+                    routeTo(AccountLandingPage.path, data: {
+                      "redirect": CheckoutConfirmationPage.path.name
+                    });
                   },
                   child: Text("Login / Create an account".tr()),
                 ),
@@ -136,15 +172,15 @@ class _CartPageState extends NyPage<CartPage> {
     routeTo(CheckoutConfirmationPage.path);
   }
 
-  actionIncrementQuantity({required CartLineItem cartLineItem}) async {
+  Future<void> _actionIncrementQuantity(
+      {required CartLineItem cartLineItem}) async {
     if (cartLineItem.inventoryPolicy == "deny" &&
         (cartLineItem.quantity! + 1) > cartLineItem.inventoryQuantity!) {
       showToastNotification(
         context,
         title: trans("Cart"),
         description: trans("Maximum stock reached"),
-        style: ToastNotificationStyleType.warning,
-        icon: Icons.shopping_cart,
+        id: 'warning',
       );
       return;
     }
@@ -152,10 +188,12 @@ class _CartPageState extends NyPage<CartPage> {
         .updateQuantity(cartLineItem: cartLineItem, incrementQuantity: 1);
     int cartVal = cartLineItem.quantity ?? 1;
     cartLineItem.quantity = (cartVal += 1);
+    _cartChanged();
     setState(() {});
   }
 
-  actionDecrementQuantity({required CartLineItem cartLineItem}) async {
+  Future<void> _actionDecrementQuantity(
+      {required CartLineItem cartLineItem}) async {
     if (cartLineItem.quantity == null) {
       return;
     }
@@ -166,30 +204,33 @@ class _CartPageState extends NyPage<CartPage> {
         .updateQuantity(cartLineItem: cartLineItem, incrementQuantity: -1);
     int cartVal = cartLineItem.quantity ?? 0;
     cartLineItem.quantity = (cartVal -= 1);
+    _cartChanged();
     setState(() {});
   }
 
-  actionRemoveItem({required int index}) async {
+  Future<void> _actionRemoveItem({required int index}) async {
     await Cart.getInstance.removeCartItemForIndex(index: index);
+    if (!mounted) return;
     _cartLines.removeAt(index);
+    _cartChanged();
     showToastNotification(
       context,
       title: trans("Updated"),
       description: trans("Item removed"),
-      style: ToastNotificationStyleType.warning,
-      icon: Icons.remove_shopping_cart,
+      id: 'warning',
     );
     setState(() {});
   }
 
-  _clearCart() async {
+  Future<void> _clearCart() async {
     await Cart.getInstance.clear();
+    if (!mounted) return;
     _cartLines = [];
+    _cartChanged();
     showToastNotification(context,
         title: trans("Success"),
         description: trans("Cart cleared"),
-        style: ToastNotificationStyleType.success,
-        icon: Icons.delete_outline);
+        id: 'success');
     setState(() {});
   }
 
@@ -206,17 +247,17 @@ class _CartPageState extends NyPage<CartPage> {
           InkWell(
             highlightColor: Colors.transparent,
             splashColor: Colors.transparent,
+            onTap: _clearCart,
             child: Align(
+              alignment: Alignment.centerLeft,
               child: Padding(
+                padding: EdgeInsets.only(right: 8),
                 child: Text(
                   trans("Clear Cart"),
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
-                padding: EdgeInsets.only(right: 8),
               ),
-              alignment: Alignment.centerLeft,
             ),
-            onTap: _clearCart,
           )
         ],
         centerTitle: true,
@@ -230,6 +271,8 @@ class _CartPageState extends NyPage<CartPage> {
               child: afterLoad(
                   child: () => _cartLines.isEmpty
                       ? FractionallySizedBox(
+                          heightFactor: 0.5,
+                          widthFactor: 1,
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.center,
                             mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -240,16 +283,14 @@ class _CartPageState extends NyPage<CartPage> {
                                 color: Colors.black45,
                               ),
                               Padding(
+                                padding: EdgeInsets.only(top: 10),
                                 child: Text(
                                   trans("Empty Basket"),
                                   style: Theme.of(context).textTheme.bodyMedium,
                                 ),
-                                padding: EdgeInsets.only(top: 10),
                               )
                             ],
                           ),
-                          heightFactor: 0.5,
-                          widthFactor: 1,
                         )
                       : ListView.builder(
                           padding: const EdgeInsets.all(8),
@@ -258,33 +299,27 @@ class _CartPageState extends NyPage<CartPage> {
                             CartLineItem cartLineItem = _cartLines[index];
                             return CartItemContainer(
                               cartLineItem: cartLineItem,
-                              actionIncrementQuantity: () =>
-                                  actionIncrementQuantity(
-                                      cartLineItem: cartLineItem),
-                              actionDecrementQuantity: () =>
-                                  actionDecrementQuantity(
-                                      cartLineItem: cartLineItem),
-                              actionRemoveItem: () =>
-                                  actionRemoveItem(index: index),
+                              index: index,
                             );
                           })),
             ),
             Divider(
               color: Colors.black45,
             ),
-            NyFutureBuilder<String>(
-                future: Cart.getInstance.getTotal(withFormat: true),
+            FutureWidget<String>(
+                future: _total,
                 child: (BuildContext context, data) => Padding(
+                      padding: EdgeInsets.only(bottom: 15, top: 15),
                       child: TextRowWidget(
                         title: trans("Total"),
                         text: isLoading() ? '' : data,
                       ),
-                      padding: EdgeInsets.only(bottom: 15, top: 15),
                     ),
                 loadingStyle: LoadingStyle.none()),
-            PrimaryButton(
-              title: trans("PROCEED TO CHECKOUT"),
-              action: _actionProceedToCheckout,
+            Button.primary(
+              text: trans("PROCEED TO CHECKOUT"),
+              onPressed: _actionProceedToCheckout,
+              isLoading: isLocked('checkout'),
             ),
           ],
         ),

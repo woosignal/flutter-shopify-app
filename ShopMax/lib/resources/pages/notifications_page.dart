@@ -10,6 +10,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:woosignal_shopify_api/woosignal_shopify_api.dart';
+import '/app/models/notification_item.dart';
 import '/bootstrap/helpers.dart';
 import '/resources/pages/account_order_detail_page.dart';
 import '/resources/widgets/notification_icon_widget.dart';
@@ -25,6 +26,24 @@ class NotificationsPage extends NyStatefulWidget {
 class _NotificationsPageState extends NyPage<NotificationsPage> {
   String? userId;
 
+  /// The stored notifications, re-read on "refresh" and after marking them
+  /// read. Created in view() they were re-read on every rebuild, restarting
+  /// the list's loader each time.
+  late Future<List<NotificationItem>> _notifications =
+      NyNotification.allNotifications();
+
+  @override
+  bool get stateManaged => true;
+
+  @override
+  Map<String, Function> get stateActions => {
+        // Re-reads the stored notifications, so one that arrives while the
+        // list is open is shown.
+        "refresh": () => setState(() {
+              _notifications = NyNotification.allNotifications();
+            }),
+      };
+
   @override
   get init => () async {
         userId = await WooSignalShopify.authUserId();
@@ -35,7 +54,7 @@ class _NotificationsPageState extends NyPage<NotificationsPage> {
     return PopScope(
       onPopInvokedWithResult: (didPop, data) async {
         await NyNotification.markReadAll();
-        updateState(NotificationIcon.state);
+        stateAction("refresh", state: NotificationIcon.state);
       },
       child: Scaffold(
         appBar: AppBar(
@@ -44,6 +63,7 @@ class _NotificationsPageState extends NyPage<NotificationsPage> {
             TextButton(
               onPressed: () async {
                 await NyNotification.markReadAll();
+                if (!context.mounted) return;
                 showStatusAlert(
                   context,
                   title: trans("Success"),
@@ -51,7 +71,9 @@ class _NotificationsPageState extends NyPage<NotificationsPage> {
                   duration: 1,
                   icon: Icons.notifications,
                 );
-                setState(() {});
+                setState(() {
+                  _notifications = NyNotification.allNotifications();
+                });
               },
               child: Text("Mark all read".tr()),
             ),
@@ -78,7 +100,7 @@ class _NotificationsPageState extends NyPage<NotificationsPage> {
             ),
             Expanded(
               child: NyNotification.renderListNotificationsWithSeparator(
-                  (notificationItem) {
+                  _notifications, (notificationItem) {
                 String? userId;
                 if (notificationItem.meta != null &&
                     notificationItem.meta!.containsKey('user_id')) {
@@ -104,14 +126,14 @@ class _NotificationsPageState extends NyPage<NotificationsPage> {
                             : FontWeight.w800),
                   ),
                   leading: Container(
-                    child: Icon(Icons.shopping_bag_outlined),
                     padding: EdgeInsets.all(8),
                     decoration: BoxDecoration(
                       color: Colors.grey.shade100,
                       borderRadius: BorderRadius.circular(8),
                     ),
+                    child: Icon(Icons.shopping_bag_outlined),
                   ),
-                  subtitle: NyRichText(
+                  subtitle: StyledText(
                     style: TextStyle(color: Colors.black),
                     children: [
                       Text(
@@ -133,7 +155,7 @@ class _NotificationsPageState extends NyPage<NotificationsPage> {
                         data: orderId.toString());
                   },
                 );
-              }, loading: SizedBox.shrink()),
+              }),
             ),
           ],
         )),

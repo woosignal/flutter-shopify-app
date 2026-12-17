@@ -29,6 +29,7 @@ class ProductDetailHeaderWidget extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: <Widget>[
           Flexible(
+            flex: 4,
             child: Text(
               product?.name ?? "",
               style:
@@ -37,9 +38,9 @@ class ProductDetailHeaderWidget extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               maxLines: 2,
             ),
-            flex: 4,
           ),
           Flexible(
+            flex: 2,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               mainAxisAlignment: MainAxisAlignment.center,
@@ -61,7 +62,6 @@ class ProductDetailHeaderWidget extends StatelessWidget {
                   )
               ],
             ),
-            flex: 2,
           )
         ],
       ),

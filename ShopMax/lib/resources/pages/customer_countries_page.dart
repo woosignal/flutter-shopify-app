@@ -67,7 +67,7 @@ class _CustomerCountriesPageState extends NyPage<CustomerCountriesPage> {
                     offset: Offset(0, 2),
                   ),
                 ],
-                color: ThemeColor.get(context).background,
+                color: context.color.general.background,
               ),
               height: 60,
               child: Row(
@@ -128,7 +128,7 @@ class _CustomerCountriesPageState extends NyPage<CustomerCountriesPage> {
     );
   }
 
-  _handleOnChanged(String value) {
+  void _handleOnChanged(String value) {
     _activeShippingResults = _countries
         .where((country) =>
             country.name!.toLowerCase().contains(value.toLowerCase()))
@@ -136,7 +136,7 @@ class _CustomerCountriesPageState extends NyPage<CustomerCountriesPage> {
     setState(() {});
   }
 
-  _handleCountryTapped(ShopifyCountry defaultShipping) {
+  void _handleCountryTapped(ShopifyCountry defaultShipping) {
     if ((defaultShipping.provinces ?? []).isNotEmpty) {
       _handleStates(defaultShipping);
       return;
@@ -144,7 +144,7 @@ class _CustomerCountriesPageState extends NyPage<CustomerCountriesPage> {
     _popWithShippingResult(defaultShipping);
   }
 
-  _handleStates(ShopifyCountry defaultShipping) {
+  void _handleStates(ShopifyCountry defaultShipping) {
     FocusScope.of(context).unfocus();
     wsModalBottom(
       context,
@@ -155,19 +155,19 @@ class _CustomerCountriesPageState extends NyPage<CustomerCountriesPage> {
           Provinces state = (defaultShipping.provinces ?? [])[index];
 
           return InkWell(
-            child: Container(
-              child: Text(
-                state.name!,
-                style: Theme.of(context).textTheme.bodyLarge,
-              ),
-              padding: EdgeInsets.only(top: 25, bottom: 25),
-            ),
             splashColor: Colors.grey,
             highlightColor: Colors.black12,
             onTap: () {
               Navigator.pop(context);
               _popWithShippingResult(defaultShipping, state: state);
             },
+            child: Container(
+              padding: EdgeInsets.only(top: 25, bottom: 25),
+              child: Text(
+                state.name!,
+                style: Theme.of(context).textTheme.bodyLarge,
+              ),
+            ),
           );
         },
         separatorBuilder: (cxt, i) => Divider(
@@ -178,7 +178,8 @@ class _CustomerCountriesPageState extends NyPage<CustomerCountriesPage> {
     );
   }
 
-  _popWithShippingResult(ShopifyCountry defaultShipping, {Provinces? state}) {
+  void _popWithShippingResult(ShopifyCountry defaultShipping,
+      {Provinces? state}) {
     if (state != null) {
       defaultShipping.provinces = [];
       defaultShipping.provinces?.add(state);

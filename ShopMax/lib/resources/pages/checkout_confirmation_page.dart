@@ -10,12 +10,13 @@
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import '/app/models/cart.dart';
 import '/app/models/checkout_session.dart';
 import '/app/models/payment_type.dart';
 import '/bootstrap/app_helper.dart';
 import '/bootstrap/helpers.dart';
 import '/resources/widgets/app_loader_widget.dart';
-import '/resources/widgets/buttons.dart';
+import '/resources/widgets/buttons/buttons.dart';
 import '/resources/widgets/checkout_payment_type_widget.dart';
 import '/resources/widgets/checkout_shipping_type_widget.dart';
 import '/resources/widgets/checkout_store_heading_widget.dart';
@@ -24,6 +25,7 @@ import '/resources/widgets/safearea_widget.dart';
 import '/resources/widgets/woosignal_ui.dart';
 import 'package:nylo_framework/nylo_framework.dart';
 import 'package:woosignal_shopify_api/models/response/woosignal_app.dart';
+import '/bootstrap/extensions.dart';
 
 class CheckoutConfirmationPage extends NyStatefulWidget {
   static RouteView path = ("/checkout", (_) => CheckoutConfirmationPage());
@@ -33,8 +35,33 @@ class CheckoutConfirmationPage extends NyStatefulWidget {
 }
 
 class _CheckoutConfirmationPageState extends NyPage<CheckoutConfirmationPage> {
-  bool _showFullLoader = false;
   final WooSignalApp? _wooSignalApp = AppHelper.instance.shopifyAppConfig;
+
+  // The order summary amounts. Re-read on "refresh", which the details,
+  // payment and shipping pickers fire when they close, rather than on every
+  // build - that blanked the rows whenever the page redrew, e.g. each time the
+  // payment lock toggled.
+  late Future<String> _subtotal =
+      Cart.getInstance.getSubtotal(withFormat: true);
+  late Future<String> _taxAmount = Cart.getInstance.taxAmount();
+  late Future<String> _total =
+      CheckoutSession.getInstance.total(withFormat: true);
+
+  @override
+  bool get stateManaged => true;
+
+  @override
+  Map<String, Function> get stateActions => {
+        "reload": (show) => setLoading(show == true, name: _paymentLoader),
+        "refresh": () => setState(() {
+              _subtotal = Cart.getInstance.getSubtotal(withFormat: true);
+              _taxAmount = Cart.getInstance.taxAmount();
+              _total = CheckoutSession.getInstance.total(withFormat: true);
+            }),
+      };
+
+  /// Loader shown while a payment gateway is working.
+  static const String _paymentLoader = 'payment_processing';
 
   @override
   get init => () async {
@@ -50,28 +77,10 @@ class _CheckoutConfirmationPageState extends NyPage<CheckoutConfirmationPage> {
       };
 
   @override
-  stateUpdated(dynamic data) async {
-    if (data == null) return;
-    if (data['reloadState'] != null) {
-      reloadState(showLoader: data['reloadState']);
-    }
-    if (data['refresh'] != null) {
-      setState(() {});
-    }
-  }
-
-  /// Reloads the state of the page
-  reloadState({required bool showLoader}) {
-    setState(() {
-      _showFullLoader = showLoader;
-    });
-  }
-
-  @override
   Widget view(BuildContext context) {
     CheckoutSession checkoutSession = CheckoutSession.getInstance;
 
-    if (_showFullLoader == true) {
+    if (isLoading(name: _paymentLoader)) {
       return Scaffold(
         body: Center(
           child: Column(
@@ -162,6 +171,7 @@ class _CheckoutConfirmationPageState extends NyPage<CheckoutConfirmationPage> {
                             Padding(padding: EdgeInsets.only(top: 16)),
                             ShopifyCheckoutSubtotal(
                               title: trans("Subtotal"),
+                              subtotal: _subtotal,
                             ),
                             CheckoutMetaLine(
                               title: trans("Shipping fee"),
@@ -172,7 +182,7 @@ class _CheckoutConfirmationPageState extends NyPage<CheckoutConfirmationPage> {
                                   : CheckoutSession.getInstance.shippingType!
                                       .getTotal(withFormatting: true),
                             ),
-                            ShopifyCheckoutTaxTotal(),
+                            ShopifyCheckoutTaxTotal(taxAmount: _taxAmount),
                             Padding(
                                 padding:
                                     EdgeInsets.only(top: 8, left: 8, right: 8)),
@@ -199,7 +209,7 @@ class _CheckoutConfirmationPageState extends NyPage<CheckoutConfirmationPage> {
                                           .textTheme
                                           .bodySmall!
                                           .copyWith(
-                                            color: ThemeColor.get(context)
+                                            color: context.color.general
                                                 .primaryAccent,
                                             fontSize: 12,
                                           ),
@@ -230,13 +240,17 @@ class _CheckoutConfirmationPageState extends NyPage<CheckoutConfirmationPage> {
                     BoxDecoration(borderRadius: BorderRadius.circular(16)),
                 child: Column(
                   children: [
-                    ShopifyCheckoutTotal(title: trans("Total")),
+                    ShopifyCheckoutTotal(title: trans("Total"), total: _total),
                     Padding(padding: EdgeInsets.only(bottom: 8)),
-                    PrimaryButton(
-                      title: isLocked('payment')
+                    Button.primary(
+                      text: isLocked('payment')
                           ? "${trans("PROCESSING")}..."
                           : trans("CHECKOUT"),
-                      action: () async {
+                      // Deliberately not `async`: the page's own 'payment'
+                      // lock already drives the label, and letting the button
+                      // lock itself as well would hide that label behind the
+                      // in-button loader.
+                      onPressed: () {
                         lockRelease('payment', perform: () async {
                           await _handleCheckout();
                         });
@@ -252,10 +266,10 @@ class _CheckoutConfirmationPageState extends NyPage<CheckoutConfirmationPage> {
     );
   }
 
-  _openTermsLink() => openBrowserTab(
+  Future<void> _openTermsLink() => openBrowserTab(
       url: AppHelper.instance.shopifyAppConfig?.appTermsLink ?? "");
 
-  _handleCheckout() async {
+  Future<void> _handleCheckout() async {
     CheckoutSession checkoutSession = CheckoutSession.getInstance;
     if (checkoutSession.billingDetails!.billingAddress == null) {
       showToastNotification(
@@ -263,8 +277,7 @@ class _CheckoutConfirmationPageState extends NyPage<CheckoutConfirmationPage> {
         title: trans("Oops"),
         description:
             trans("Please select add your billing/shipping address to proceed"),
-        style: ToastNotificationStyleType.warning,
-        icon: Icons.local_shipping,
+        id: 'warning',
       );
       return;
     }
@@ -275,8 +288,7 @@ class _CheckoutConfirmationPageState extends NyPage<CheckoutConfirmationPage> {
         context,
         title: trans("Oops"),
         description: trans("Your billing/shipping details are incomplete"),
-        style: ToastNotificationStyleType.warning,
-        icon: Icons.local_shipping,
+        id: 'warning',
       );
       return;
     }
@@ -287,8 +299,7 @@ class _CheckoutConfirmationPageState extends NyPage<CheckoutConfirmationPage> {
         context,
         title: trans("Oops"),
         description: trans("Please select a shipping method to proceed"),
-        style: ToastNotificationStyleType.warning,
-        icon: Icons.local_shipping,
+        id: 'warning',
       );
       return;
     }
@@ -298,19 +309,19 @@ class _CheckoutConfirmationPageState extends NyPage<CheckoutConfirmationPage> {
         context,
         title: trans("Oops"),
         description: trans("Please select a payment method to proceed"),
-        style: ToastNotificationStyleType.warning,
-        icon: Icons.payment,
+        id: 'warning',
       );
       return;
     }
 
     bool appStatus = await (appWooSignalShopify((api) => api.checkAppStatus()));
+    if (!mounted) return;
 
     if (!appStatus) {
       showToastNotification(context,
           title: trans("Sorry"),
           description: trans("Retry later"),
-          style: ToastNotificationStyleType.info,
+          id: 'info',
           duration: Duration(seconds: 3));
       return;
     }

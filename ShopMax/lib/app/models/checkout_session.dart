@@ -17,7 +17,7 @@ import '/app/models/customer_address.dart';
 import '/app/models/payment_type.dart';
 import '/bootstrap/app_helper.dart';
 import '/bootstrap/helpers.dart';
-import '/config/keys.dart';
+import '/config/storage_keys.dart';
 import 'package:nylo_framework/nylo_framework.dart';
 import 'package:woosignal_shopify_api/models/discount_code.dart';
 import 'package:woosignal_shopify_api/models/response/woosignal_app.dart';
@@ -48,7 +48,7 @@ class CheckoutSession {
     coupon = null;
   }
 
-  saveBillingAddress() async {
+  Future<void> saveBillingAddress() async {
     CustomerAddress? customerAddress =
         CheckoutSession.getInstance.billingDetails!.billingAddress;
 
@@ -57,12 +57,12 @@ class CheckoutSession {
     }
 
     String billingAddress = jsonEncode(customerAddress.toJson());
-    await NyStorage.save(Keys.customerBillingDetails, billingAddress);
+    await NyStorage.save(StorageKeysConfig.customerBillingDetails, billingAddress);
   }
 
   Future<CustomerAddress?> getBillingAddress() async {
     String? strCheckoutDetails =
-        await (NyStorage.read(Keys.customerBillingDetails));
+        await (NyStorage.read(StorageKeysConfig.customerBillingDetails));
 
     if (strCheckoutDetails != null && strCheckoutDetails != "") {
       return CustomerAddress.fromJson(jsonDecode(strCheckoutDetails));
@@ -70,30 +70,30 @@ class CheckoutSession {
     return null;
   }
 
-  clearBillingAddress() async =>
-      await NyStorage.delete(Keys.customerBillingDetails);
+  Future<void> clearBillingAddress() async =>
+      await NyStorage.delete(StorageKeysConfig.customerBillingDetails);
 
-  saveShippingAddress() async {
+  Future<void> saveShippingAddress() async {
     CustomerAddress? customerAddress =
         CheckoutSession.getInstance.billingDetails?.shippingAddress;
     if (customerAddress == null) {
       return;
     }
     String shippingAddress = jsonEncode(customerAddress.toJson());
-    await NyStorage.save(Keys.customerShippingDetails, shippingAddress);
+    await NyStorage.save(StorageKeysConfig.customerShippingDetails, shippingAddress);
   }
 
   Future<CustomerAddress?> getShippingAddress() async {
     String? strCheckoutDetails =
-        await (NyStorage.read(Keys.customerShippingDetails));
+        await (NyStorage.read(StorageKeysConfig.customerShippingDetails));
     if (strCheckoutDetails != null && strCheckoutDetails != "") {
       return CustomerAddress.fromJson(jsonDecode(strCheckoutDetails));
     }
     return null;
   }
 
-  clearShippingAddress() async =>
-      await NyStorage.delete(Keys.customerShippingDetails);
+  Future<void> clearShippingAddress() async =>
+      await NyStorage.delete(StorageKeysConfig.customerShippingDetails);
 
   Future<String> total({bool withFormat = false}) async {
     double totalCart = parseWcPrice(await Cart.getInstance.getTotal());
@@ -101,12 +101,14 @@ class CheckoutSession {
     double totalTax = 0;
     WooSignalApp? shopifyApp = AppHelper.instance.shopifyAppConfig;
 
-    if (shopifyApp?.taxesIncluded == true || shopifyApp?.taxShipping == true) {
+    // Only tax-exclusive prices get tax added on top. When the prices already
+    // include tax, adding it again would charge the customer for it twice.
+    if (shopifyTaxMode(shopifyApp) == ShopifyTaxMode.added) {
       totalTax = parseWcPrice(await Cart.getInstance.taxAmount());
     }
 
     if (shippingType != null && shippingType?.shippingMethod != null) {
-      totalShipping = double.parse(shippingType?.shippingMethod?.price ?? "0");
+      totalShipping = parseWcPrice(shippingType?.shippingMethod?.price);
     }
 
     double total = (totalCart + totalTax + totalShipping);

@@ -7,17 +7,17 @@ class NotFoundPage extends NyStatefulWidget {
   NotFoundPage({super.key}) : super(child: () => _NotFoundPageState());
 }
 
-class _NotFoundPageState extends NyState<NotFoundPage> {
+class _NotFoundPageState extends NyPage<NotFoundPage> {
   @override
   get init => () {};
 
   @override
   Widget view(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text("Not Found")),
+      appBar: AppBar(title: Text("nylo.page_not_found.title".tr())),
       body: SafeArea(
         child: Center(
-          child: Text("Page not found"),
+          child: Text("nylo.page_not_found.message".tr()),
         ),
       ),
     );

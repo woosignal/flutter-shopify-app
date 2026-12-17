@@ -10,21 +10,22 @@
 //  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 //
 
-import 'package:flutter/widgets.dart';
+import '/bootstrap/data/order_shopify.dart';
 import '/bootstrap/helpers.dart';
 import '/resources/pages/checkout_status_page.dart';
 import 'package:nylo_framework/nylo_framework.dart';
 import 'package:woosignal_shopify_api/models/response/order_created_response.dart';
 import 'package:woosignal_shopify_api/models/shopify_order.dart';
 
-// CALL THE BELOW METHOD TO SHOW AND HIDE LOADER
-// state.reloadState(showLoader: false);
+// SHOW AND HIDE THE CHECKOUT CONFIRMATION PAGE'S FULL LOADER
+// stateAction("reload", state: CheckoutConfirmationPage.path, data: true);
+// stateAction("reload", state: CheckoutConfirmationPage.path, data: false);
 
-// CHECKOUT HELPER
-// IT WILL RETURN THE ORDER TOTAL, BILLING DETAILS AND CART
-// await checkout(taxRate, (total, billingDetails, cart) async {
-//
-// });
+// ORDER HELPER
+// buildOrderShopify() READS THE CART AND THE CHECKOUT SESSION AND RETURNS A
+// ShopifyOrder WITH THE LINE ITEMS, ADDRESSES, SHIPPING LINE AND TAX SET.
+// PASS markPaid: true ONCE YOU HAVE TAKEN THE MONEY.
+// ShopifyOrder orderShopify = await buildOrderShopify(markPaid: true);
 
 // TO USE A PAYMENT GATEWAY, FIRST OPEN /config/payment_gateways.dart.
 // THEN ADD A NEW PAYMENT LIKE IN THE BELOW EXAMPLE
@@ -33,19 +34,19 @@ import 'package:woosignal_shopify_api/models/shopify_order.dart';
 //     id: 6,
 //     name: "My Payment",
 //     description: trans("Debit or Credit Card"),
-//     assetImage: "payment_logo.png",  E.g. /public/assets/images/payment_logo.png
+//     assetImage: "payment_logo.png",  E.g. assets/images/payment_logo.png
 //     pay: examplePay,
 //   ),
 
-examplePay(context) async {
+Future<void> examplePay(dynamic context) async {
   // HANDLE YOUR PAYMENT INTEGRATION HERE
   // ...
   // ...
   // ...
   // THEN ON SUCCESS OF A PAYMENT YOU CAN DO SOMETHING SIMILAR BELOW
 
-  // CREATES ORDER MODEL
-  ShopifyOrder orderShopify = ShopifyOrder();
+  // CREATES ORDER MODEL FROM THE CART + CHECKOUT SESSION
+  ShopifyOrder orderShopify = await buildOrderShopify(markPaid: true);
 
   // CREATES ORDER IN Shopify
   OrderCreatedResponse? orderCreatedResponse =
@@ -57,10 +58,13 @@ examplePay(context) async {
       context,
       title: trans("Error"),
       description: trans("Something went wrong, please contact our store"),
+      id: 'warning',
     );
-    // updateState(CheckoutConfirmationPage.path, data: {"reloadState": false});
+    // stateAction("reload", state: CheckoutConfirmationPage.path, data: false);
     return;
   }
 
-  routeTo(CheckoutStatusPage.path, data: orderCreatedResponse);
+  routeTo(CheckoutStatusPage.path,
+      navigationType: NavigationType.pushAndForgetAll,
+      data: orderCreatedResponse);
 }

@@ -11,17 +11,13 @@
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
 import 'package:woosignal_shopify_api/models/response/product_search.dart';
-import '/app/models/cart.dart' as shopify;
-import '/app/models/checkout_session.dart' as shopify;
 import '/bootstrap/app_helper.dart';
 import '/bootstrap/extensions.dart';
 import '/bootstrap/helpers.dart';
 import '../pages/product_detail_page.dart';
 import '/resources/widgets/cached_image_widget.dart';
 import 'package:nylo_framework/nylo_framework.dart';
-import 'package:woosignal_shopify_api/models/product.dart' as Shopify;
 import 'package:woosignal_shopify_api/models/response/shopify_product_response.dart';
-import '/app/models/cart.dart';
 
 class CheckoutRowLine extends StatelessWidget {
   const CheckoutRowLine(
@@ -57,6 +53,7 @@ class CheckoutRowLine extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: <Widget>[
               Padding(
+                padding: EdgeInsets.only(bottom: 8),
                 child: Text(
                   heading,
                   style: Theme.of(context)
@@ -64,7 +61,6 @@ class CheckoutRowLine extends StatelessWidget {
                       .bodyMedium!
                       .copyWith(fontSize: 16, fontWeight: FontWeight.bold),
                 ),
-                padding: EdgeInsets.only(bottom: 8),
               ),
               Flexible(
                 child: Row(
@@ -79,6 +75,8 @@ class CheckoutRowLine extends StatelessWidget {
                           leadImage,
                           Expanded(
                             child: Container(
+                              padding: EdgeInsets.only(left: 15),
+                              margin: EdgeInsets.only(right: 10),
                               child: Text(
                                 leadTitle!,
                                 style: Theme.of(context).textTheme.titleMedium,
@@ -86,8 +84,6 @@ class CheckoutRowLine extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                                 softWrap: false,
                               ),
-                              padding: EdgeInsets.only(left: 15),
-                              margin: EdgeInsets.only(right: 10),
                             ),
                           ),
                         ],
@@ -122,6 +118,8 @@ class TextEditingRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
+        padding: EdgeInsets.all(2),
+        height: heading == null ? 50 : 88,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.center,
@@ -129,22 +127,21 @@ class TextEditingRow extends StatelessWidget {
             if (heading != null)
               Flexible(
                 child: Padding(
+                  padding: EdgeInsets.only(bottom: 2),
                   child: AutoSizeText(
                     heading!,
                     style: Theme.of(context)
                         .textTheme
                         .bodyLarge!
-                        .copyWith(color: ThemeColor.get(context).content),
+                        .copyWith(color: context.color.general.content),
                   ),
-                  padding: EdgeInsets.only(bottom: 2),
                 ),
               ),
             Flexible(
-              child: NyTextField(
+              child: InputField(
                 controller: controller!,
                 style: Theme.of(context).textTheme.titleMedium,
                 keyboardType: keyboardType ?? TextInputType.text,
-                autocorrect: false,
                 autoFocus: shouldAutoFocus ?? false,
                 obscureText: obscureText ?? false,
                 textCapitalization: TextCapitalization.sentences,
@@ -153,8 +150,6 @@ class TextEditingRow extends StatelessWidget {
             )
           ],
         ),
-        padding: EdgeInsets.all(2),
-        height: heading == null ? 50 : 88,
       );
 }
 
@@ -171,21 +166,17 @@ class CheckoutMetaLine extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: <Widget>[
             Flexible(
-              child: Container(
-                child: AutoSizeText(title!,
-                    style: Theme.of(context)
-                        .textTheme
-                        .bodyMedium!
-                        .copyWith(fontWeight: FontWeight.bold)),
-              ),
               flex: 3,
+              child: AutoSizeText(title!,
+                  style: Theme.of(context)
+                      .textTheme
+                      .bodyMedium!
+                      .copyWith(fontWeight: FontWeight.bold)),
             ),
             Flexible(
-              child: Container(
-                child:
-                    Text(amount!, style: Theme.of(context).textTheme.bodyLarge),
-              ),
               flex: 3,
+              child:
+                  Text(amount!, style: Theme.of(context).textTheme.bodyLarge),
             )
           ],
         ),
@@ -204,156 +195,6 @@ List<BoxShadow> wsBoxShadow({double? blurRadius}) => [
       )
     ];
 
-class ShopifyProductItemContainer extends StatelessWidget {
-  const ShopifyProductItemContainer({
-    super.key,
-    this.product,
-    this.onTap,
-  });
-
-  final Shopify.Product? product;
-  final Function? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    if (product == null) {
-      return SizedBox.shrink();
-    }
-
-    double height = 280;
-    return InkWell(
-      child: Container(
-        margin: EdgeInsets.all(4),
-        child: ListView(
-          shrinkWrap: true,
-          physics: NeverScrollableScrollPhysics(),
-          children: <Widget>[
-            Container(
-              height: 180,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(3.0),
-                child: Stack(
-                  children: [
-                    Container(
-                      color: Colors.grey[100],
-                      height: double.infinity,
-                      width: double.infinity,
-                    ),
-                    CachedImageWidget(
-                      image: ((product!.images ?? []).isNotEmpty
-                          ? (product!.images ?? []).first.src
-                          : getEnv("PRODUCT_PLACEHOLDER_IMAGE")),
-                      fit: BoxFit.contain,
-                      height: height,
-                      width: double.infinity,
-                    ),
-                    if (product?.createdAt?.isNewProduct() ?? false)
-                      Container(
-                        padding: EdgeInsets.all(4),
-                        child: Text(
-                          "New",
-                          style: TextStyle(color: Colors.white),
-                        ),
-                        decoration: BoxDecoration(color: Colors.black),
-                      ),
-                    if (product?.onSale ?? false)
-                      Positioned(
-                        bottom: 0,
-                        left: 0,
-                        right: 0,
-                        child: Container(
-                          padding: EdgeInsets.all(3),
-                          decoration: BoxDecoration(
-                            color: Colors.white70,
-                          ),
-                          child: RichText(
-                            textAlign: TextAlign.center,
-                            text: TextSpan(
-                              text: '',
-                              style: Theme.of(context).textTheme.bodyLarge,
-                              children: <TextSpan>[
-                                TextSpan(
-                                  text:
-                                      "${workoutSaleDiscount(salePrice: product?.compareAtPrice, priceBefore: product?.price)}% ${trans("off")}",
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .bodyLarge!
-                                      .copyWith(
-                                        color: Colors.black,
-                                        fontSize: 13,
-                                      ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            Container(
-              margin: const EdgeInsets.only(top: 2, bottom: 2),
-              child: Text(
-                product?.name ?? "",
-                style: Theme.of(context)
-                    .textTheme
-                    .bodyMedium!
-                    .copyWith(fontSize: 15),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            Container(
-              padding: EdgeInsets.only(top: 4),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.start,
-                children: [
-                  AutoSizeText(
-                    "${formatStringCurrency(total: product?.price)} ",
-                    style: Theme.of(context)
-                        .textTheme
-                        .bodyLarge!
-                        .copyWith(fontWeight: FontWeight.w800),
-                    textAlign: TextAlign.left,
-                  ),
-                  if (product?.onSale ?? false)
-                    RichText(
-                      text: TextSpan(children: [
-                        TextSpan(
-                          text: '${trans("Was")}: ',
-                          style:
-                              Theme.of(context).textTheme.bodyLarge!.copyWith(
-                                    fontSize: 11,
-                                  ),
-                        ),
-                        TextSpan(
-                          text: formatStringCurrency(
-                            total: product?.price,
-                          ),
-                          style:
-                              Theme.of(context).textTheme.bodyLarge!.copyWith(
-                                    decoration: TextDecoration.lineThrough,
-                                    color: Colors.grey,
-                                    fontSize: 11,
-                                  ),
-                        ),
-                      ]),
-                    ),
-                ].toList(),
-              ),
-            ),
-          ],
-        ),
-      ),
-      onTap: () => onTap != null
-          ? onTap!(product)
-          : Navigator.pushNamed(context, "/product-detail", arguments: product),
-    );
-  }
-}
-
 class ProductItem extends StatelessWidget {
   const ProductItem({
     super.key,
@@ -369,7 +210,7 @@ class ProductItem extends StatelessWidget {
 
   /// Create a product item from a [ShopifyProduct] object.
   ProductItem.fromShopifyProduct(ShopifyProduct product,
-      {this.onTap, this.height = 280})
+      {super.key, this.onTap, this.height = 280})
       : featureImage = product.featuredImage?.url,
         name = product.title,
         price = product.priceRange?.minVariantPrice?.amount,
@@ -378,7 +219,7 @@ class ProductItem extends StatelessWidget {
         productAddedAt = product.createdAt.toDateTime();
 
   ProductItem.fromShopifyProductSearch(ProductSearch product,
-      {this.onTap, this.height = 280})
+      {super.key, this.onTap, this.height = 280})
       : featureImage = product.featuredImage?.url,
         name = product.title,
         price = product.priceRange?.minVariantPrice?.amount,
@@ -400,13 +241,13 @@ class ProductItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return SizedBox(
       height: 280,
       child: ListView(
         shrinkWrap: true,
         physics: NeverScrollableScrollPhysics(),
         children: [
-          Container(
+          SizedBox(
             height: 180,
             child: ClipRRect(
               borderRadius: BorderRadius.circular(3.0),
@@ -427,11 +268,11 @@ class ProductItem extends StatelessWidget {
                   if (productAddedAt.isNewProduct())
                     Container(
                       padding: EdgeInsets.all(4),
+                      decoration: BoxDecoration(color: Colors.black),
                       child: Text(
                         "New",
                         style: TextStyle(color: Colors.white),
                       ),
-                      decoration: BoxDecoration(color: Colors.black),
                     ),
                   if (isOnSale)
                     Positioned(
@@ -469,7 +310,7 @@ class ProductItem extends StatelessWidget {
               ),
             ),
           ),
-          Container(
+          SizedBox(
             height: 50,
             child: Text(
               name ?? "",
@@ -523,7 +364,7 @@ class ProductItem extends StatelessWidget {
   }
 }
 
-wsModalBottom(BuildContext context,
+void wsModalBottom(BuildContext context,
     {String? title, Widget? bodyWidget, Widget? extraWidget}) {
   showModalBottomSheet(
     context: context,
@@ -537,7 +378,7 @@ wsModalBottom(BuildContext context,
           child: Container(
             padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
-              color: ThemeColor.get(context).background,
+              color: context.color.general.background,
               borderRadius: BorderRadius.only(
                 topLeft: const Radius.circular(10.0),
                 topRight: const Radius.circular(10.0),
@@ -562,13 +403,13 @@ wsModalBottom(BuildContext context,
                           (Theme.of(context).brightness == Brightness.light)
                               ? wsBoxShadow()
                               : null,
-                      color: ThemeColor.get(context).background,
+                      color: context.color.general.background,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: bodyWidget,
                   ),
                 ),
-                if (extraWidget != null) extraWidget
+                ?extraWidget
               ],
             ),
           ),
@@ -579,77 +420,74 @@ wsModalBottom(BuildContext context,
 }
 
 class ShopifyCheckoutTotal extends StatelessWidget {
-  const ShopifyCheckoutTotal({super.key, this.title});
+  const ShopifyCheckoutTotal({super.key, this.title, required this.total});
 
   final String? title;
 
+  /// The formatted checkout total, e.g. from `CheckoutSession.total()`.
+  /// Kept by the caller so a rebuild does not re-read it and blank the row.
+  final Future<String> total;
+
   @override
-  Widget build(BuildContext context) => NyFutureBuilder<String>(
-        future: shopify.CheckoutSession.getInstance.total(withFormat: true),
+  Widget build(BuildContext context) => FutureWidget<String>(
+        future: total,
         child: (BuildContext context, data) => Padding(
-          child: CheckoutMetaLine(title: title, amount: data),
           padding: EdgeInsets.only(bottom: 0, top: 15),
+          child: CheckoutMetaLine(title: title, amount: data),
         ),
         loadingStyle: LoadingStyle.none(),
       );
 }
 
 class ShopifyCheckoutTaxTotal extends StatelessWidget {
-  const ShopifyCheckoutTaxTotal({super.key});
+  const ShopifyCheckoutTaxTotal({super.key, required this.taxAmount});
+
+  /// The unformatted tax amount, e.g. from `Cart.taxAmount()`. Kept by the
+  /// caller so a rebuild does not re-read it and blank the row.
+  final Future<String> taxAmount;
 
   @override
   Widget build(BuildContext context) {
-    return NyFutureBuilder<String>(
-      future: shopify.Cart.getInstance.taxAmount(),
+    return FutureWidget<String>(
+      future: taxAmount,
       child: (BuildContext context, data) {
-        if (data == "0") {
+        if (parseWcPrice(data) <= 0) {
           return SizedBox.shrink();
         }
         return Padding(
+          padding: EdgeInsets.only(bottom: 0, top: 0),
           child: CheckoutMetaLine(
             title: trans("Tax"),
             amount: formatStringCurrency(total: data),
           ),
-          padding: EdgeInsets.only(bottom: 0, top: 0),
         );
       },
+      // Matches the total and subtotal rows either side of it: no spinner
+      // flash on the checkout summary.
+      loadingStyle: LoadingStyle.none(),
     );
   }
 }
 
-class CheckoutSubtotal extends StatelessWidget {
-  const CheckoutSubtotal({super.key, this.title});
-
-  final String? title;
-
-  @override
-  Widget build(BuildContext context) => NyFutureBuilder<String>(
-        future: Cart.getInstance.getSubtotal(withFormat: true),
-        child: (BuildContext context, data) => Padding(
-          child: CheckoutMetaLine(
-            title: title,
-            amount: data,
-          ),
-          padding: EdgeInsets.only(bottom: 0, top: 0),
-        ),
-        loadingStyle: LoadingStyle.none(),
-      );
-}
-
 class ShopifyCheckoutSubtotal extends StatelessWidget {
-  const ShopifyCheckoutSubtotal({super.key, this.title});
+  const ShopifyCheckoutSubtotal(
+      {super.key, this.title, required this.subtotal});
 
   final String? title;
 
+  /// The formatted subtotal, e.g. from `Cart.getSubtotal()`. Kept by the
+  /// caller so a rebuild does not re-read it and blank the row.
+  final Future<String> subtotal;
+
   @override
-  Widget build(BuildContext context) => NyFutureBuilder<String>(
-        future: shopify.Cart.getInstance.getSubtotal(withFormat: true),
+  Widget build(BuildContext context) => FutureWidget<String>(
+        future: subtotal,
         child: (BuildContext context, data) => Padding(
+          padding: EdgeInsets.only(bottom: 0, top: 0),
           child: CheckoutMetaLine(
             title: title,
             amount: data,
           ),
-          padding: EdgeInsets.only(bottom: 0, top: 0),
         ),
         loadingStyle: LoadingStyle.none(),
       );
@@ -660,15 +498,11 @@ class StoreLogo extends StatelessWidget {
       {super.key,
       this.height = 100,
       this.width = 100,
-      this.placeholder = const CircularProgressIndicator(),
-      this.fit = BoxFit.contain,
       this.showBgWhite = true});
 
   final bool showBgWhite;
   final double height;
   final double width;
-  final Widget placeholder;
-  final BoxFit fit;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -678,7 +512,7 @@ class StoreLogo extends StatelessWidget {
         child: CachedImageWidget(
           image: AppHelper.instance.shopifyAppConfig?.appLogo,
           height: height,
-          placeholder: Container(height: height, width: width),
+          placeholder: SizedBox(height: height, width: width),
         ),
       );
 }

@@ -15,6 +15,8 @@ import 'package:nylo_framework/nylo_framework.dart';
 import 'package:woosignal_shopify_api/models/response/auth/auth_customer_order.dart';
 
 class AccountDetailOrders extends StatefulWidget {
+  const AccountDetailOrders({super.key});
+
   @override
   createState() => _AccountDetailOrdersState();
 }
@@ -25,9 +27,9 @@ class _AccountDetailOrdersState extends NyState<AccountDetailOrders> {
 
   @override
   Widget view(BuildContext context) {
-    return NyPullToRefresh(
-      child: (context, order) {
-        order as Orders;
+    return CollectionView.pullable(
+      builder: (context, item) {
+        final order = item.data as Orders;
         return Card(
           child: ListTile(
             contentPadding: EdgeInsets.only(
@@ -128,7 +130,6 @@ class _AccountDetailOrdersState extends NyState<AccountDetailOrders> {
       beforeRefresh: () {
         hasNextPage = true;
         nextPage = null;
-        setState(() {});
       },
       empty: Center(
         child: Column(
@@ -171,11 +172,13 @@ class _AccountDetailOrdersState extends NyState<AccountDetailOrders> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: <Widget>[
                     Text(
+                      // ignore: vibe_check/unlocalized_string
                       "Some Text",
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                     Text(
+                      // ignore: vibe_check/unlocalized_string
                       "Some Text",
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -202,6 +205,7 @@ class _AccountDetailOrdersState extends NyState<AccountDetailOrders> {
                           textAlign: TextAlign.left,
                         ),
                         Text(
+                          // ignore: vibe_check/unlocalized_string
                           "Some Text",
                           style: Theme.of(context)
                               .textTheme
@@ -212,6 +216,7 @@ class _AccountDetailOrdersState extends NyState<AccountDetailOrders> {
                       ],
                     ),
                     Text(
+                      // ignore: vibe_check/unlocalized_string
                       "Some Text",
                       textAlign: TextAlign.right,
                       style: Theme.of(context).textTheme.bodyLarge!.copyWith(

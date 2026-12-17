@@ -19,12 +19,12 @@ import 'home_drawer_widget.dart';
 import '/resources/widgets/safearea_widget.dart';
 import '/resources/widgets/woosignal_ui.dart';
 import 'package:flutter_swiper_view/flutter_swiper_view.dart';
-import 'package:nylo_framework/nylo_framework.dart';
+import 'package:nylo_framework/nylo_framework.dart' hide CollectionItem;
 import 'package:woosignal_shopify_api/models/response/shopify_product_response.dart';
 import 'package:woosignal_shopify_api/models/response/woosignal_app.dart';
 
 class MelloThemeWidget extends StatefulWidget {
-  MelloThemeWidget({super.key, required this.wooSignalApp});
+  const MelloThemeWidget({super.key, required this.wooSignalApp});
   final WooSignalApp? wooSignalApp;
 
   @override
@@ -41,7 +41,7 @@ class _MelloThemeWidgetState extends NyState<MelloThemeWidget> {
         await _fetchCollectionData();
       };
 
-  _fetchCollectionData() async {
+  Future<void> _fetchCollectionData() async {
     if (_collections.isNotEmpty) {
       return;
     }
@@ -94,13 +94,14 @@ class _MelloThemeWidgetState extends NyState<MelloThemeWidget> {
         ],
       ),
       body: SafeAreaWidget(
-        child: NyPullToRefresh.grid(
+        child: CollectionView.pullableGrid(
             mainAxisSpacing: 15,
             crossAxisSpacing: 10,
             crossAxisCount: 2,
             header: (bannerImages?.isNotEmpty ?? false)
                 ? Column(children: [
-                    Container(
+                    SizedBox(
+                      height: MediaQuery.of(context).size.height / 3.5,
                       child: Swiper(
                         itemBuilder: (BuildContext context, int index) {
                           return CachedImageWidget(
@@ -112,12 +113,11 @@ class _MelloThemeWidgetState extends NyState<MelloThemeWidget> {
                         viewportFraction: 0.8,
                         scale: 0.9,
                       ),
-                      height: MediaQuery.of(context).size.height / 3.5,
                     ),
                   ])
                 : null,
-            child: (context, data) {
-              data as ShopifyProduct;
+            builder: (context, item) {
+              final data = item.data as ShopifyProduct;
               return ProductItem.fromShopifyProduct(data);
             },
             data: (int iteration) async {

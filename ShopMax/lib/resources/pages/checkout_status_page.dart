@@ -10,7 +10,7 @@
 
 import 'package:flutter/material.dart';
 import '/bootstrap/helpers.dart';
-import '/resources/widgets/buttons.dart';
+import '/resources/widgets/buttons/buttons.dart';
 import 'package:nylo_framework/nylo_framework.dart';
 import 'package:woosignal_shopify_api/models/response/order_created_response.dart';
 import '/app/models/cart.dart';
@@ -54,14 +54,24 @@ class _CheckoutStatusPageState extends NyPage<CheckoutStatusPage> {
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: <Widget>[
                   Container(
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                        border: Border(
+                          bottom: BorderSide(color: Colors.black12, width: 1.0),
+                        ),
+                        color:
+                            (Theme.of(context).brightness == Brightness.light)
+                                ? Colors.white
+                                : null),
+                    padding: EdgeInsets.only(bottom: 20),
                     child: Column(
                       children: <Widget>[
                         Padding(
+                          padding: EdgeInsets.only(bottom: 15),
                           child: Text(
                             trans("Order Status"),
                             style: Theme.of(context).textTheme.titleMedium,
                           ),
-                          padding: EdgeInsets.only(bottom: 15),
                         ),
                         Text(
                           trans("Thank You!"),
@@ -80,39 +90,29 @@ class _CheckoutStatusPageState extends NyPage<CheckoutStatusPage> {
                         ),
                       ],
                     ),
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                        border: Border(
-                          bottom: BorderSide(color: Colors.black12, width: 1.0),
-                        ),
-                        color:
-                            (Theme.of(context).brightness == Brightness.light)
-                                ? Colors.white
-                                : null),
-                    padding: EdgeInsets.only(bottom: 20),
                   ),
                   Container(
-                    child: Image.asset(
-                      getImageAsset("camion.gif"),
-                      height: 170,
-                    ),
                     decoration: BoxDecoration(
                       color: Colors.white,
                     ),
                     width: double.infinity,
+                    child: Image.asset(
+                      getImageAsset("camion.gif"),
+                      height: 170,
+                    ),
                   ),
                 ],
               ),
               Align(
+                alignment: Alignment.center,
                 child: Padding(
+                  padding: EdgeInsets.all(8),
                   child: Text(
                     trans("Items"),
                     style: Theme.of(context).textTheme.titleMedium,
                     textAlign: TextAlign.left,
                   ),
-                  padding: EdgeInsets.all(8),
                 ),
-                alignment: Alignment.center,
               ),
               Expanded(
                 child: ListView.builder(
@@ -120,7 +120,8 @@ class _CheckoutStatusPageState extends NyPage<CheckoutStatusPage> {
                         ? 0
                         : _order?.order?.lineItems?.length ?? 0,
                     itemBuilder: (BuildContext context, int index) {
-                      final lineItem = _order!.order?.lineItems![index];
+                      final LineItems? lineItem =
+                          _order!.order?.lineItems![index];
                       return Container(
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(10),
@@ -130,6 +131,8 @@ class _CheckoutStatusPageState extends NyPage<CheckoutStatusPage> {
                                   ? Colors.white
                                   : null,
                         ),
+                        padding: EdgeInsets.all(16),
+                        margin: EdgeInsets.all(8),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.center,
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -159,19 +162,17 @@ class _CheckoutStatusPageState extends NyPage<CheckoutStatusPage> {
                             ).paddingOnly(left: 16)
                           ],
                         ),
-                        padding: EdgeInsets.all(16),
-                        margin: EdgeInsets.all(8),
                       );
                     }),
               ),
               Align(
-                child: LinkButton(
-                  title: trans("Back to Home"),
-                  action: () {
+                alignment: Alignment.bottomCenter,
+                child: Button.textOnly(
+                  text: trans("Back to Home"),
+                  onPressed: () {
                     routeToInitial();
                   },
                 ),
-                alignment: Alignment.bottomCenter,
               ),
             ],
           ),

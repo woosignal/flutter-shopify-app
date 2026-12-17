@@ -14,22 +14,40 @@ import '/resources/widgets/buttons/buttons.dart';
 import '/app/events/login_event.dart';
 import 'forgot_password_page.dart';
 import '/bootstrap/helpers.dart';
+import '/resources/pages/home_page.dart';
 import '/resources/pages/register_page.dart';
-import '/resources/widgets/buttons.dart';
 import '/resources/widgets/woosignal_ui.dart';
 import 'package:nylo_framework/nylo_framework.dart';
 import 'package:woosignal_shopify_api/models/response/auth/auth_user.dart';
+import '/bootstrap/extensions.dart';
 
 class LoginPage extends NyStatefulWidget {
   static RouteView path = ("/login", (_) => LoginPage());
+
+  /// Predicate for [NavigationType.pushAndRemoveUntil]: clears the login and
+  /// register pages off the stack, so a customer who signs in lands on their
+  /// destination with the page they came from still underneath it.
+  static bool authPagesRemoved(Route<dynamic> route) =>
+      route.settings.name != path.name &&
+      route.settings.name != RegisterPage.path.name;
 
   LoginPage({super.key}) : super(child: () => _LoginPageState());
 }
 
 class _LoginPageState extends NyPage<LoginPage> {
-  bool get showBackButton => data(defaultValue: false) != false ? true : false;
+  /// Route data set by [AuthProfileRouteGuard].
+  Map get _routeData {
+    dynamic routeData = data();
+    return routeData is Map ? routeData : {};
+  }
 
-  LoginForm form = LoginForm();
+  bool get showBackButton => _routeData["showBackButton"] == true;
+
+  /// Where the customer lands after signing in.
+  String get redirectTo {
+    dynamic redirect = _routeData["redirect"];
+    return redirect is String ? redirect : HomePage.path.name;
+  }
 
   @override
   Widget view(BuildContext context) {
@@ -48,15 +66,14 @@ class _LoginPageState extends NyPage<LoginPage> {
                 boxShadow: (Theme.of(context).brightness == Brightness.light)
                     ? wsBoxShadow()
                     : null,
-                color: ThemeColor.get(context).backgroundContainer,
+                color: context.color.container.background,
               ),
               alignment: Alignment.center,
               padding: EdgeInsets.symmetric(horizontal: 8),
               margin: EdgeInsets.symmetric(horizontal: 16),
-              child: NyForm(
-                form: form,
+              child: LoginForm(
                 footer: Button.primary(text: trans("Login"), submitForm: (
-                  form,
+                  LoginForm.actions.formName,
                   (data) async {
                     await _loginUser(data['email'], data['password']);
                   }
@@ -76,28 +93,29 @@ class _LoginPageState extends NyPage<LoginPage> {
                         : Colors.white70,
                   ),
                   Padding(
+                    padding: EdgeInsets.only(left: 8),
                     child: Text(
                       trans("Create an account"),
                       style: Theme.of(context).textTheme.bodyLarge,
                     ),
-                    padding: EdgeInsets.only(left: 8),
                   )
                 ],
               ),
-              onPressed: () => routeTo(RegisterPage.path),
+              onPressed: () =>
+                  routeTo(RegisterPage.path, data: {"redirect": redirectTo}),
             ),
-            LinkButton(
-                title: trans("Forgot Password"),
-                action: () {
+            Button.textOnly(
+                text: trans("Forgot Password"),
+                onPressed: () {
                   routeTo(ForgotPasswordPage.path);
                 }),
             showBackButton
                 ? Column(
                     children: [
                       Divider(),
-                      LinkButton(
-                        title: trans("Back"),
-                        action: pop,
+                      Button.textOnly(
+                        text: trans("Back"),
+                        onPressed: pop,
                       ),
                     ],
                   )
@@ -110,7 +128,10 @@ class _LoginPageState extends NyPage<LoginPage> {
     );
   }
 
-  _loginUser(String email, String password) async {
+  Future<void> _loginUser(String email, String password) =>
+      lockRelease('login', perform: () async => await _login(email, password));
+
+  Future<void> _login(String email, String password) async {
     if (email.isNotEmpty) {
       email = email.trim();
     }
@@ -124,12 +145,13 @@ class _LoginPageState extends NyPage<LoginPage> {
 
     event<LoginEvent>(data: {'authCustomer': authCustomer});
 
+    if (!mounted) return;
     showToastNotification(context,
         title: trans("Hello"),
         description: trans("Welcome back"),
-        style: ToastNotificationStyleType.success,
-        icon: Icons.account_circle);
-    navigatorPush(context,
-        routeName: UserAuth.instance.redirect, forgetLast: 1);
+        id: 'success');
+    routeTo(redirectTo,
+        navigationType: NavigationType.pushAndRemoveUntil,
+        removeUntilPredicate: LoginPage.authPagesRemoved);
   }
 }

@@ -12,18 +12,21 @@ import 'package:flutter/material.dart';
 import 'package:woosignal_shopify_api/models/response/auth/auth_customer_address_updated.dart'
     as auth_customer_address_updated;
 import '/app/models/billing_details.dart';
+import '/app/models/checkout_session.dart';
 import '/app/models/customer_address.dart';
 import '/app/models/customer_country.dart';
 import '/app/models/default_shipping.dart';
+import '/resources/pages/customer_countries_page.dart';
 import '/bootstrap/helpers.dart';
 import '/resources/widgets/app_loader_widget.dart';
-import '/resources/widgets/buttons.dart';
+import '/resources/widgets/buttons/buttons.dart';
 import '/resources/widgets/customer_address_input.dart';
 import '/resources/widgets/safearea_widget.dart';
 import '/resources/widgets/switch_address_tab.dart';
 import '/resources/widgets/woosignal_ui.dart';
 import 'package:nylo_framework/nylo_framework.dart';
 import 'package:woosignal_shopify_api/models/response/auth/auth_customer_info.dart';
+import '/bootstrap/extensions.dart';
 
 class AccountShippingDetailsPage extends NyStatefulWidget {
   static RouteView path =
@@ -86,7 +89,7 @@ class _AccountShippingDetailsPageState
         await _fetchUserDetails();
       };
 
-  _setFieldsFromCustomerAddress(CustomerAddress? customerAddress,
+  void _setFieldsFromCustomerAddress(CustomerAddress? customerAddress,
       {required String type}) {
     assert(type != "");
     if (customerAddress == null) {
@@ -105,7 +108,7 @@ class _AccountShippingDetailsPageState
     );
   }
 
-  _setFields(
+  void _setFields(
       {required String? firstName,
       required String? lastName,
       required String? addressLine,
@@ -145,9 +148,9 @@ class _AccountShippingDetailsPageState
         centerTitle: true,
       ),
       body: SafeAreaWidget(
-        child: isLoading()
-            ? AppLoaderWidget()
-            : GestureDetector(
+        child: afterLoad(
+            loading: AppLoaderWidget(),
+            child: () => GestureDetector(
                 onTap: () => FocusScope.of(context).requestFocus(FocusNode()),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.center,
@@ -160,11 +163,13 @@ class _AccountShippingDetailsPageState
                         children: [
                           Container(
                             margin: EdgeInsets.symmetric(vertical: 0),
+                            height: 60,
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               mainAxisAlignment: MainAxisAlignment.spaceAround,
                               children: <Widget>[
                                 Padding(
+                                  padding: EdgeInsets.symmetric(vertical: 4),
                                   child: Row(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.center,
@@ -190,17 +195,14 @@ class _AccountShippingDetailsPageState
                                               })),
                                     ],
                                   ),
-                                  padding: EdgeInsets.symmetric(vertical: 4),
                                 ),
                               ],
                             ),
-                            height: 60,
                           ),
                           Expanded(
                             child: Container(
                                 decoration: BoxDecoration(
-                                  color: ThemeColor.get(context)
-                                      .backgroundContainer,
+                                  color: context.color.container.background,
                                   borderRadius: BorderRadius.circular(10),
                                   boxShadow: (Theme.of(context).brightness ==
                                           Brightness.light)
@@ -220,9 +222,9 @@ class _AccountShippingDetailsPageState
                       height: 160,
                       child: Column(
                         children: <Widget>[
-                          PrimaryButton(
-                            title: trans("USE DETAILS"),
-                            action: _useDetailsTapped,
+                          Button.primary(
+                            text: trans("USE DETAILS"),
+                            onPressed: _useDetailsTapped,
                             isLoading: isLocked('update_details'),
                           ),
                         ],
@@ -230,70 +232,87 @@ class _AccountShippingDetailsPageState
                     ),
                   ],
                 ),
-              ),
+              )),
       ),
     );
   }
 
-  _useDetailsTapped() async {
+  Future<void> _useDetailsTapped() async {
     String billingEmail = _txtBillingEmailAddress.text;
 
-    validate(
-        rules: {
-          "Billing email address": [
-            billingEmail,
-            'email',
-            "${trans("Oops")}|${trans("Please enter a valid shipping email")}"
-          ],
-        },
-        onSuccess: () async {
-          CustomerAddress userBillingAddress = _setCustomerAddress(
+    // check() calls onSuccess without awaiting it (ny_base_state.dart), so a
+    // lockRelease wrapped around check() would release before the request ran.
+    // Validate first, then lock the request itself, so that
+    // isLocked('update_details') is live and the button cannot be
+    // double-submitted.
+    bool isValid = check((validators) {
+      validators.add(FormValidator.email(
+              message: trans("Please enter a valid shipping email"))
+          .that(billingEmail, "Billing email address"));
+    }, onValidationError: (_) {
+      showToastSorry(
+          description: trans("Please enter a valid shipping email"));
+    }).isValid;
+    if (!isValid) return;
+
+    await lockRelease('update_details', perform: () async {
+      CustomerAddress userBillingAddress = _setCustomerAddress(
+            firstName: _txtBillingFirstName.text,
+            lastName: _txtBillingLastName.text,
+            addressLine: _txtBillingAddressLine.text,
+            city: _txtBillingCity.text,
+            postalCode: _txtBillingPostalCode.text,
+            phoneNumber: _txtBillingPhoneNumber.text,
+            emailAddress: _txtBillingEmailAddress.text.trim(),
+            customerCountry: _billingCountry,
+          ),
+          userShippingAddress = _setCustomerAddress(
+            firstName: _txtShippingFirstName.text,
+            lastName: _txtShippingLastName.text,
+            addressLine: _txtShippingAddressLine.text,
+            city: _txtShippingCity.text,
+            postalCode: _txtShippingPostalCode.text,
+            customerCountry: _shippingCountry,
+          );
+
+      auth_customer_address_updated.AuthCustomerAddressUpdated?
+          authCustomerAddressUpdated =
+          await appWooSignalShopify((api) => api.authCustomerUpdateAddress(
+                address1: _txtBillingAddressLine.text,
+                city: _txtBillingCity.text,
+                country: _billingCountry?.name,
                 firstName: _txtBillingFirstName.text,
                 lastName: _txtBillingLastName.text,
-                addressLine: _txtBillingAddressLine.text,
-                city: _txtBillingCity.text,
-                postalCode: _txtBillingPostalCode.text,
-                phoneNumber: _txtBillingPhoneNumber.text,
-                emailAddress: _txtBillingEmailAddress.text.trim(),
-                customerCountry: _billingCountry,
-              ),
-              userShippingAddress = _setCustomerAddress(
-                firstName: _txtShippingFirstName.text,
-                lastName: _txtShippingLastName.text,
-                addressLine: _txtShippingAddressLine.text,
-                city: _txtShippingCity.text,
-                postalCode: _txtShippingPostalCode.text,
-                customerCountry: _shippingCountry,
-              );
+                phone: _txtBillingPhoneNumber.text,
+                zip: _txtBillingPostalCode.text,
+              ));
 
-          auth_customer_address_updated.AuthCustomerAddressUpdated?
-              authCustomerAddressUpdated =
-              await appWooSignalShopify((api) => api.authCustomerUpdateAddress(
-                    address1: _txtBillingAddressLine.text,
-                    city: _txtBillingCity.text,
-                    country: _billingCountry?.name,
-                    firstName: _txtBillingFirstName.text,
-                    lastName: _txtBillingLastName.text,
-                    phone: _txtBillingPhoneNumber.text,
-                    zip: _txtBillingPostalCode.text,
-                  ));
+      if (authCustomerAddressUpdated == null) {
+        showToastWarning(description: trans("Something went wrong"));
+        return;
+      }
 
-          if (authCustomerAddressUpdated == null) {
-            showToastWarning(description: trans("Something went wrong"));
-            return;
-          }
+      if (authCustomerAddressUpdated.isSuccessful() == false) {
+        showToastWarning(description: trans("Something went wrong"));
+        return;
+      }
 
-          if (authCustomerAddressUpdated.isSuccessful() == false) {
-            showToastWarning(description: trans("Something went wrong"));
-            return;
-          }
+      // Keep the local checkout session in step with the address that was
+      // just saved remotely, the same way checkout_details_page does.
+      // The session only exists once the customer has been through the
+      // cart, so it is created here when they came from the account menu.
+      CheckoutSession.getInstance.billingDetails ??= BillingDetails();
+      CheckoutSession.getInstance.billingDetails!.billingAddress =
+          userBillingAddress;
+      CheckoutSession.getInstance.billingDetails!.shippingAddress =
+          userShippingAddress;
 
-          showToastNotification(context,
-              title: trans("Success"),
-              description: trans("Account updated"),
-              style: ToastNotificationStyleType.success);
-        },
-        lockRelease: 'update_details');
+      if (!mounted) return;
+      showToastNotification(context,
+          title: trans("Success"),
+          description: trans("Account updated"),
+          id: 'success');
+    });
   }
 
   CustomerAddress _setCustomerAddress(
@@ -319,8 +338,8 @@ class _AccountShippingDetailsPageState
     return customerShippingAddress;
   }
 
-  _navigateToSelectCountry({required String type}) {
-    Navigator.pushNamed(context, "/customer-countries").then((value) {
+  void _navigateToSelectCountry({required String type}) {
+    routeTo(CustomerCountriesPage.path, onPop: (value) {
       if (value == null) {
         return;
       }
@@ -338,16 +357,17 @@ class _AccountShippingDetailsPageState
     });
   }
 
-  _fetchUserDetails() async {
+  Future<void> _fetchUserDetails() async {
     AuthCustomerInfo? authCustomerInfo =
         await appWooSignalShopify((api) => api.authCustomer());
+    if (!mounted) return;
 
     if (authCustomerInfo == null) {
       showToastNotification(
         context,
         title: trans("Oops!"),
         description: trans("Something went wrong"),
-        style: ToastNotificationStyleType.danger,
+        id: 'danger',
       );
       pop();
       return;

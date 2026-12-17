@@ -14,33 +14,36 @@ import '/app/models/cart_line_item.dart';
 import 'package:nylo_framework/nylo_framework.dart';
 
 class CartQuantity extends StatefulWidget {
-  CartQuantity({super.key, this.childOfNavBar = false});
+  const CartQuantity({super.key, this.childOfNavBar = false});
 
   final bool childOfNavBar;
 
   static String state = "cart_quantity";
 
   @override
-  createState() => _CartQuantityState(childOfNavBar);
+  createState() => _CartQuantityState();
 }
 
 class _CartQuantityState extends NyState<CartQuantity> {
-  bool _childOfNavBar = false;
+  /// Read once, then again on "refresh". Created in view() it was re-read on
+  /// every rebuild, blanking the badge while the FutureWidget restarted.
+  late Future<List<CartLineItem>> _cartLineItems = Cart.getInstance.getCart();
 
-  _CartQuantityState(childOfNavBar) {
+  _CartQuantityState() {
     stateName = CartQuantity.state;
-    _childOfNavBar = childOfNavBar;
   }
 
   @override
-  stateUpdated(dynamic data) async {
-    setState(() {});
-  }
+  Map<String, Function> get stateActions => {
+        "refresh": () => setState(() {
+              _cartLineItems = Cart.getInstance.getCart();
+            }),
+      };
 
   @override
-  Widget build(BuildContext context) {
-    return NyFutureBuilder<List<CartLineItem>>(
-      future: Cart.getInstance.getCart(),
+  Widget view(BuildContext context) {
+    return FutureWidget<List<CartLineItem>>(
+      future: _cartLineItems,
       child: (BuildContext context, data) {
         if (data == null) {
           return SizedBox.shrink();
@@ -52,7 +55,7 @@ class _CartQuantityState extends NyState<CartQuantity> {
               .reduce((value, element) => (value ?? 1) + (element ?? 1))
               .toString();
         }
-        if (cartValue == "0" && _childOfNavBar == true) {
+        if (cartValue == "0" && widget.childOfNavBar == true) {
           return SizedBox.shrink();
         }
         return Text(

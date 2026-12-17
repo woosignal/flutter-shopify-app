@@ -8,9 +8,9 @@
 //  distributed under the License is distributed on an "AS IS" BASIS,
 //  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 
+import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_app/resources/pages/no_connection_page.dart';
 import '/app/events/firebase_on_message_order_event.dart';
 import '/app/events/order_notification_event.dart';
 import '/app/events/product_notification_event.dart';
@@ -35,12 +35,13 @@ class _HomePageState extends NyPage<HomePage> {
         _enableFcmNotifications();
       };
 
-  _enableFcmNotifications() {
-    bool? firebaseFcmIsEnabled =
-        AppHelper.instance.shopifyAppConfig?.firebaseFcmIsEnabled;
-    firebaseFcmIsEnabled ??= getEnv('FCM_ENABLED', defaultValue: false);
+  void _enableFcmNotifications() {
+    if (isFirebaseEnabled() == false) return;
 
-    if (firebaseFcmIsEnabled != true) return;
+    // FirebaseProvider skips initialization when the store has FCM enabled
+    // but no valid Firebase config. Touching FirebaseMessaging without an
+    // initialized app throws [core/no-app], so confirm an app exists first.
+    if (Firebase.apps.isEmpty) return;
 
     FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
       /// Product notification
@@ -64,7 +65,7 @@ class _HomePageState extends NyPage<HomePage> {
   }
 
   /// Attempt to show a snackbar if the user is on the same page
-  _maybeShowSnackBar(RemoteMessage message) async {
+  Future<void> _maybeShowSnackBar(RemoteMessage message) async {
     if (!(await canSeeRemoteMessage(message))) {
       return;
     }
@@ -74,7 +75,7 @@ class _HomePageState extends NyPage<HomePage> {
     });
   }
 
-  _showSnackBar(String? message, {Function()? onPressed}) {
+  void _showSnackBar(String? message, {Function()? onPressed}) {
     SnackBar snackBar = SnackBar(
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -101,10 +102,11 @@ class _HomePageState extends NyPage<HomePage> {
 
   @override
   Widget view(BuildContext context) {
+    // StoreConnectedRouteGuard redirects to NoConnectionPage before init runs
+    // when the store config is missing, so this is only a safety net.
     if (_wooSignalApp?.appStatus == null) {
-      return NoConnectionPage();
+      return SizedBox.shrink();
     }
-    Widget theme = MelloThemeWidget(wooSignalApp: _wooSignalApp);
-    return theme;
+    return MelloThemeWidget(wooSignalApp: _wooSignalApp);
   }
 }

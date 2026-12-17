@@ -21,7 +21,7 @@ import 'package:woosignal_shopify_api/models/shopify_order.dart';
 import '/bootstrap/data/order_shopify.dart';
 import '/resources/pages/checkout_status_page.dart';
 
-payPalPay(context) async {
+Future<void> payPalPay(BuildContext context) async {
   await checkoutShopify((total, billingDetails, cart) async {
     List<CartLineItem> cartLineItems = await cart.getCart();
     String cartTotal = await cart.getTotal();
@@ -37,12 +37,10 @@ payPalPay(context) async {
           "itemCount": cartLineItems.length.toString()
         });
 
+    if (!context.mounted) return;
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (BuildContext context) => PaypalCheckoutView(
-          sandboxMode: getEnv('PAYPAL_LIVE_MODE') != true,
-          clientId: getEnv('PAYPAL_CLIENT_ID'),
-          secretKey: getEnv('PAYPAL_SECRET_KEY'),
           note: "Contact us for any questions on your order.".tr(),
           transactions: [
             {
@@ -86,15 +84,19 @@ payPalPay(context) async {
             OrderCreatedResponse? order = await (appWooSignalShopify(
                 (api) => api.createOrder(orderShopify)));
 
+            // The checkout page can be gone by the time PayPal comes back.
+            if (!context.mounted) return;
+
             if (order == null) {
               showToastNotification(
                 context,
                 title: trans("Error"),
                 description:
                     trans("Something went wrong, please contact our store"),
+                id: 'warning',
               );
-              updateState(CheckoutConfirmationPage.path,
-                  data: {"reloadState": false});
+              stateAction("reload", state: CheckoutConfirmationPage.path,
+                  data: false);
               return;
             }
             routeTo(CheckoutStatusPage.path,
@@ -102,23 +104,27 @@ payPalPay(context) async {
           },
           onError: (error) {
             NyLogger.error(error.toString());
+            if (!context.mounted) return;
             showToastNotification(
               context,
               title: trans("Error"),
               description:
                   trans("Something went wrong, please contact our store"),
+              id: 'warning',
             );
-            updateState(CheckoutConfirmationPage.path,
-                data: {"reloadState": false});
+            stateAction("reload", state: CheckoutConfirmationPage.path,
+                data: false);
           },
           onCancel: () {
+            if (!context.mounted) return;
             showToastNotification(
               context,
               title: trans("Payment Cancelled"),
               description: trans("The payment has been cancelled"),
+              id: 'info',
             );
-            updateState(CheckoutConfirmationPage.path,
-                data: {"reloadState": false});
+            stateAction("reload", state: CheckoutConfirmationPage.path,
+                data: false);
           },
         ),
       ),

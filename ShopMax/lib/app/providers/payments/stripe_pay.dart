@@ -22,7 +22,7 @@ import 'package:woosignal_shopify_api/models/response/woosignal_app.dart';
 import 'package:woosignal_shopify_api/models/shopify_order.dart';
 import 'package:woosignal_shopify_api/models/response/order_created_response.dart';
 
-stripePay(context) async {
+Future<void> stripePay(dynamic context) async {
   WooSignalApp? wooSignalApp = AppHelper.instance.shopifyAppConfig;
 
   bool liveMode = getEnv('STRIPE_LIVE_MODE') == null
@@ -63,9 +63,9 @@ stripePay(context) async {
       showToastNotification(context,
           title: trans("Oops!"),
           description: trans("Something went wrong, please try again."),
-          icon: Icons.payment,
-          style: ToastNotificationStyleType.warning);
-      updateState(CheckoutConfirmationPage.path, data: {"reloadState": false});
+          id: 'warning');
+      stateAction("reload", state: CheckoutConfirmationPage.path,
+          data: false);
       return;
     }
 
@@ -92,8 +92,7 @@ stripePay(context) async {
         context,
         title: trans("Oops!"),
         description: trans("Something went wrong, please try again."),
-        icon: Icons.payment,
-        style: ToastNotificationStyleType.warning,
+        id: 'warning',
       );
     }
 
@@ -101,7 +100,8 @@ stripePay(context) async {
       return;
     }
 
-    updateState(CheckoutConfirmationPage.path, data: {"reloadState": true});
+    stateAction("reload", state: CheckoutConfirmationPage.path,
+        data: true);
 
     ShopifyOrder orderShopify = await buildOrderShopify(markPaid: true);
     OrderCreatedResponse? order =
@@ -112,8 +112,10 @@ stripePay(context) async {
         context,
         title: trans("Error"),
         description: trans("Something went wrong, please contact our store"),
+        id: 'warning',
       );
-      updateState(CheckoutConfirmationPage.path, data: {"reloadState": false});
+      stateAction("reload", state: CheckoutConfirmationPage.path,
+          data: false);
       return;
     }
 
@@ -127,10 +129,10 @@ stripePay(context) async {
       context,
       title: trans("Oops!"),
       description: e.error.localizedMessage!,
-      icon: Icons.payment,
-      style: ToastNotificationStyleType.warning,
+      id: 'warning',
     );
-    updateState(CheckoutConfirmationPage.path, data: {"reloadState": false});
+    stateAction("reload", state: CheckoutConfirmationPage.path,
+        data: false);
   } catch (e) {
     if (getEnv('APP_DEBUG', defaultValue: true)) {
       NyLogger.error(e.toString());
@@ -139,9 +141,9 @@ stripePay(context) async {
       context,
       title: trans("Oops!"),
       description: trans("Something went wrong, please try again."),
-      icon: Icons.payment,
-      style: ToastNotificationStyleType.warning,
+      id: 'warning',
     );
-    updateState(CheckoutConfirmationPage.path, data: {"showLoader": false});
+    stateAction("reload", state: CheckoutConfirmationPage.path,
+        data: false);
   }
 }

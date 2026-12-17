@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import '/bootstrap/helpers.dart';
-import '/resources/widgets/buttons.dart';
+import '/resources/widgets/buttons/buttons.dart';
 import '/resources/widgets/woosignal_ui.dart';
 import 'package:nylo_framework/nylo_framework.dart';
+import '/bootstrap/extensions.dart';
 
 class ForgotPasswordPage extends NyStatefulWidget {
   static RouteView path = ("/forgot-password", (_) => ForgotPasswordPage());
@@ -54,7 +55,7 @@ class _ForgotPasswordPageState extends NyPage<ForgotPasswordPage> {
                           (Theme.of(context).brightness == Brightness.light)
                               ? wsBoxShadow()
                               : null,
-                      color: ThemeColor.get(context).backgroundContainer,
+                      color: context.color.container.background,
                     ),
                     padding: EdgeInsets.symmetric(vertical: 18, horizontal: 8),
                     margin: EdgeInsets.symmetric(horizontal: 16),
@@ -62,16 +63,19 @@ class _ForgotPasswordPageState extends NyPage<ForgotPasswordPage> {
                       crossAxisAlignment: CrossAxisAlignment.center,
                       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                       children: [
-                        NyTextField.emailAddress(
+                        InputField.emailAddress(
                           controller: _tfEmailController,
-                          validationRules: "email",
-                          validationErrorMessage: "Invalid email address".tr(),
+                          formValidator: FormValidator.email(
+                              message: "Invalid email address".tr()),
                         ),
-                        PrimaryButton(
-                          title: "Send Reset Email".tr(),
-                          isLoading: isLocked('send_reset_email'),
-                          action: _sendResetEmail,
-                        ).paddingOnly(top: 16),
+                        Padding(
+                          padding: EdgeInsets.only(top: 16),
+                          child: Button.primary(
+                            text: "Send Reset Email".tr(),
+                            isLoading: isLocked('send_reset_email'),
+                            onPressed: _sendResetEmail,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -79,9 +83,9 @@ class _ForgotPasswordPageState extends NyPage<ForgotPasswordPage> {
               ),
             ),
             Divider(),
-            LinkButton(
-              title: trans("Back"),
-              action: pop,
+            Button.textOnly(
+              text: trans("Back"),
+              onPressed: pop,
             ),
           ],
         ),
@@ -89,24 +93,31 @@ class _ForgotPasswordPageState extends NyPage<ForgotPasswordPage> {
     );
   }
 
-  _sendResetEmail() async {
+  Future<void> _sendResetEmail() async {
     String emailAddress = _tfEmailController.text;
-    validate(
-        rules: {
-          "Email": [emailAddress, "email"]
-        },
-        onSuccess: () async {
-          bool successful = await appWooSignalShopify((api) =>
-              api.authCustomerForgotPassword(email: _tfEmailController.text));
-          if (!successful) {
-            showToastDanger(description: "Failed to send reset email".tr());
-            return;
-          }
-          if (successful) {
-            showToastSuccess(description: "Password reset email sent".tr());
-            pop();
-          }
-        },
-        lockRelease: 'send_reset_email');
+    // check() calls onSuccess without awaiting it (ny_base_state.dart), so a
+    // lockRelease wrapped around check() would release before the request ran.
+    // Validate first, then lock the request itself, so that
+    // isLocked('send_reset_email') is live and the button cannot be
+    // double-submitted.
+    bool isValid = check((validators) {
+      validators.add(FormValidator.email().that(emailAddress, "Email"));
+    }, onValidationError: (_) {
+      showToastSorry(description: "Invalid email address".tr());
+    }).isValid;
+    if (!isValid) return;
+
+    await lockRelease('send_reset_email', perform: () async {
+      bool successful = await appWooSignalShopify((api) =>
+          api.authCustomerForgotPassword(email: _tfEmailController.text));
+      if (!successful) {
+        showToastDanger(description: "Failed to send reset email".tr());
+        return;
+      }
+      if (successful) {
+        showToastSuccess(description: "Password reset email sent".tr());
+        pop();
+      }
+    });
   }
 }
